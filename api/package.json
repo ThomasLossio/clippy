@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "test": "node --import tsx --test test/**/*.test.ts",
+    "test:integration": "node --env-file=.env --import tsx --test test/**/*.integration.test.ts",
+    "prisma:db:push": "prisma db push --skip-generate",
     "prisma:generate": "prisma generate"
   },
   "dependencies": {
