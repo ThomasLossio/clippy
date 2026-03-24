@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=.env --watch --import tsx src/server.ts",
-    "test": "node --env-file=.env.test --import tsx --test test/**/*.test.ts",
-    "test:integration": "node --env-file=.env.test --import tsx --test test/**/*.integration.test.ts",
+    "test": "node --env-file=.env.test --import tsx --test test/user-service.test.ts test/users-routes.test.ts",
+    "test:integration": "node --env-file=.env.test --import tsx --test test/prisma-user-repository.integration.test.ts",
     "prisma:db:push": "prisma db push --skip-generate",
     "prisma:generate": "prisma generate"
   },

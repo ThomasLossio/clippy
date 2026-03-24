@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
-import { DuplicateUserEmailError } from "./user-errors.js";
 import { UserService } from "./user-service.js";
 
 const createUserBodySchema = z.object({
@@ -23,19 +22,9 @@ export function registerUserRoutes(app: FastifyInstance, userService: UserServic
       });
     }
 
-    try {
-      const user = await userService.createUser(parseResult.data);
+    const user = await userService.createUser(parseResult.data);
 
-      return reply.status(201).send(user);
-    } catch (error) {
-      if (error instanceof DuplicateUserEmailError) {
-        return reply.status(409).send({
-          message: error.message,
-        });
-      }
-
-      throw error;
-    }
+    return reply.status(201).send(user);
   });
 
   app.get("/users/:id", async (request, reply) => {

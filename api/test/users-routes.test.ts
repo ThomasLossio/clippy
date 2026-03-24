@@ -93,6 +93,24 @@ test("POST /users returns 409 when the email already exists", async () => {
   });
 });
 
+test("global error handler maps domain errors to 409 responses", async () => {
+  const app = createApp({ userRepository: createRepository() });
+
+  app.get("/domain-error", async () => {
+    throw new DuplicateUserEmailError("ada@example.com");
+  });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/domain-error",
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(response.json(), {
+    message: "User email already exists",
+  });
+});
+
 test("GET /users/:id returns the user when it exists", async () => {
   const repository = createRepository();
   const app = createApp({ userRepository: repository });
