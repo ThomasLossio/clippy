@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "test": "node --import tsx --test test/**/*.test.ts",
-    "test:integration": "node --env-file=.env --import tsx --test test/**/*.integration.test.ts",
+    "dev": "node --env-file=.env --watch --import tsx src/server.ts",
+    "test": "node --env-file=.env.test --import tsx --test test/**/*.test.ts",
+    "test:integration": "node --env-file=.env.test --import tsx --test test/**/*.integration.test.ts",
     "prisma:db:push": "prisma db push --skip-generate",
     "prisma:generate": "prisma generate"
   },
