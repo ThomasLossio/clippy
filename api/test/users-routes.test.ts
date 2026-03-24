@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 
 import { createApp } from "../src/app.js";
-import { DuplicateUserEmailError } from "../src/users/user-errors.js";
+import {
+  DuplicateUserEmailError,
+  UserNotFoundError,
+} from "../src/users/user-errors.js";
 import type { UserRepository } from "../src/users/user-repository.js";
 
 function createRepository(): UserRepository {
@@ -64,6 +68,9 @@ test("POST /users rejects invalid input", async () => {
   });
 
   assert.equal(response.statusCode, 400);
+  assert.deepEqual(response.json(), {
+    message: "Validation failed",
+  });
 });
 
 test("POST /users returns 409 when the email already exists", async () => {
@@ -146,5 +153,59 @@ test("GET /users/:id returns 404 when the user does not exist", async () => {
   assert.equal(response.statusCode, 404);
   assert.deepEqual(response.json(), {
     message: "User not found",
+  });
+});
+
+test("GET /users/:id rejects invalid params through the global error handler", async () => {
+  const app = createApp({ userRepository: createRepository() });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/users/",
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.deepEqual(response.json(), {
+    message: "Validation failed",
+  });
+});
+
+test("global error handler maps user not found errors to 404 responses", async () => {
+  const app = createApp({ userRepository: createRepository() });
+
+  app.get("/domain-not-found", async () => {
+    throw new UserNotFoundError("user_missing");
+  });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/domain-not-found",
+  });
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(response.json(), {
+    message: "User not found",
+  });
+});
+
+test("global error handler maps zod errors to 400 responses", async () => {
+  const app = createApp({ userRepository: createRepository() });
+
+  app.post("/zod-error", async () => {
+    z.object({
+      email: z.string().email(),
+    }).parse({
+      email: "invalid-email",
+    });
+  });
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/zod-error",
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.deepEqual(response.json(), {
+    message: "Validation failed",
   });
 });

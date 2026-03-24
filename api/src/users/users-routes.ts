@@ -14,35 +14,15 @@ const userParamsSchema = z.object({
 
 export function registerUserRoutes(app: FastifyInstance, userService: UserService) {
   app.post("/users", async (request, reply) => {
-    const parseResult = createUserBodySchema.safeParse(request.body);
-
-    if (!parseResult.success) {
-      return reply.status(400).send({
-        message: "Invalid request body",
-      });
-    }
-
-    const user = await userService.createUser(parseResult.data);
+    const body = createUserBodySchema.parse(request.body);
+    const user = await userService.createUser(body);
 
     return reply.status(201).send(user);
   });
 
   app.get("/users/:id", async (request, reply) => {
-    const parseResult = userParamsSchema.safeParse(request.params);
-
-    if (!parseResult.success) {
-      return reply.status(400).send({
-        message: "Invalid route params",
-      });
-    }
-
-    const user = await userService.getUserById(parseResult.data.id);
-
-    if (!user) {
-      return reply.status(404).send({
-        message: "User not found",
-      });
-    }
+    const params = userParamsSchema.parse(request.params);
+    const user = await userService.getUserById(params.id);
 
     return reply.send(user);
   });
