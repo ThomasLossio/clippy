@@ -8,6 +8,8 @@ build/
 .env.*
 !.env.example
 !**/.env.example
+!.env.test
+!**/.env.test
 
 # Prisma generated artifacts
 .prisma/
