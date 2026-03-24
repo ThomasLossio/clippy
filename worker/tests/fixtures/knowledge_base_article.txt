@@ -1,0 +1,6 @@
+Getting Started With Clippy
+
+Clippy helps teams organize reusable knowledge into concise, searchable entries.
+It favors deterministic processing so that small changes stay easy to review.
+
+Tags: onboarding, knowledge-base, internal-tools
