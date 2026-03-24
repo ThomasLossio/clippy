@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { DuplicateUserEmailError } from "../src/users/user-errors.js";
 import { UserService } from "../src/users/user-service.js";
 import type { CreateUserInput, User, UserRepository } from "../src/users/user-repository.js";
 
@@ -56,4 +57,30 @@ test("UserService returns the user fetched by id", async () => {
     email: "ada@example.com",
     name: "Ada Lovelace",
   });
+});
+
+test("UserService surfaces duplicate email as a business conflict", async () => {
+  const repository: UserRepository = {
+    async create() {
+      throw new DuplicateUserEmailError("ada@example.com");
+    },
+    async findById() {
+      return null;
+    },
+  };
+
+  const service = new UserService(repository);
+
+  await assert.rejects(
+    () =>
+      service.createUser({
+        email: "ada@example.com",
+        name: "Ada Lovelace",
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof DuplicateUserEmailError);
+      assert.equal(error.message, "User email already exists");
+      return true;
+    },
+  );
 });

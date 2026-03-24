@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createApp } from "../src/app.js";
+import { DuplicateUserEmailError } from "../src/users/user-errors.js";
 import type { UserRepository } from "../src/users/user-repository.js";
 
 function createRepository(): UserRepository {
@@ -10,6 +11,12 @@ function createRepository(): UserRepository {
 
   return {
     async create(input) {
+      for (const user of users.values()) {
+        if (user.email === input.email) {
+          throw new DuplicateUserEmailError(input.email);
+        }
+      }
+
       const user = {
         id: `user_${nextId++}`,
         email: input.email,
@@ -57,6 +64,33 @@ test("POST /users rejects invalid input", async () => {
   });
 
   assert.equal(response.statusCode, 400);
+});
+
+test("POST /users returns 409 when the email already exists", async () => {
+  const app = createApp({ userRepository: createRepository() });
+
+  await app.inject({
+    method: "POST",
+    url: "/users",
+    payload: {
+      email: "ada@example.com",
+      name: "Ada Lovelace",
+    },
+  });
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/users",
+    payload: {
+      email: "ada@example.com",
+      name: "Ada Lovelace",
+    },
+  });
+
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(response.json(), {
+    message: "User email already exists",
+  });
 });
 
 test("GET /users/:id returns the user when it exists", async () => {
