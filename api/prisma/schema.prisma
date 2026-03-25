@@ -14,3 +14,21 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+enum KnowledgeBaseExtractionStatus {
+  SUCCEEDED
+  FAILED
+}
+
+model KnowledgeBaseExtraction {
+  id            String                        @id @default(cuid())
+  requestId     String                        @map("request_id")
+  sourceContent String                        @map("source_content")
+  status        KnowledgeBaseExtractionStatus
+  title         String?
+  summary       String?
+  tags          String[]
+  createdAt     DateTime                      @default(now()) @map("created_at")
+
+  @@map("knowledge_base_extractions")
+}
