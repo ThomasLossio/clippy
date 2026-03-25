@@ -20,6 +20,7 @@ export type WorkerProcessResult = {
 
 type WorkerProcessRunner = (input: string, timeoutMs: number) => WorkerProcessResult;
 type KnowledgeBaseWorkerLogger = {
+  info(payload: Record<string, unknown>): void;
   error(payload: Record<string, unknown>): void;
 };
 type PythonKnowledgeBaseWorkerClientOptions = {
@@ -60,13 +61,20 @@ export class PythonKnowledgeBaseWorkerClient implements KnowledgeBaseWorkerClien
     request: KnowledgeBaseWorkerRequest,
   ): Promise<KnowledgeBaseWorkerSuccessResponse> {
     const payload = knowledgeBaseWorkerRequestSchema.parse(request);
+
+    this.logger.info({
+      event: "knowledge_base_worker_execution_started",
+      request_id: payload.request_id,
+      timeout_ms: this.timeoutMs,
+    });
+
     const result = this.runProcess(JSON.stringify(payload), this.timeoutMs);
 
     if (result.signal === "SIGTERM" && result.status === null) {
       this.logger.error({
         event: "knowledge_base_worker_timeout",
-        requestId: payload.request_id,
-        timeoutMs: this.timeoutMs,
+        request_id: payload.request_id,
+        timeout_ms: this.timeoutMs,
         stderr: sanitizeStderr(result.stderr),
       });
 
@@ -80,7 +88,7 @@ export class PythonKnowledgeBaseWorkerClient implements KnowledgeBaseWorkerClien
     if (result.status !== 0) {
       this.logger.error({
         event: "knowledge_base_worker_failure",
-        requestId: payload.request_id,
+        request_id: payload.request_id,
         status: result.status,
         stderr: sanitizeStderr(result.stderr),
       });

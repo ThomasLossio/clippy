@@ -11,6 +11,9 @@ import type {
 } from "../src/knowledge-base/knowledge-base-extraction-repository.js";
 import { KnowledgeBaseService } from "../src/knowledge-base/knowledge-base-service.js";
 import type {
+  KnowledgeBaseServiceLogger,
+} from "../src/knowledge-base/knowledge-base-service.js";
+import type {
   KnowledgeBaseWorkerClient,
   KnowledgeBaseWorkerRequest,
 } from "../src/knowledge-base/knowledge-base-worker-client.js";
@@ -18,6 +21,7 @@ import type {
 test("KnowledgeBaseService delegates extraction to the worker client", async () => {
   const calls: KnowledgeBaseWorkerRequest[] = [];
   const persisted: PersistKnowledgeBaseExtractionSuccessInput[] = [];
+  const logs: Array<Record<string, unknown>> = [];
   const expectedResponse = {
     request_id: "req_service",
     status: "ok" as const,
@@ -42,9 +46,24 @@ test("KnowledgeBaseService delegates extraction to the worker client", async () 
     async persistFailure() {
       throw new Error("not implemented");
     },
+    async findByRequestId() {
+      return null;
+    },
+    async findMany() {
+      return [];
+    },
   };
 
-  const service = new KnowledgeBaseService(workerClient, repository);
+  const logger: KnowledgeBaseServiceLogger = {
+    info(payload) {
+      logs.push(payload);
+    },
+    error(payload) {
+      logs.push(payload);
+    },
+  };
+
+  const service = new KnowledgeBaseService(workerClient, repository, logger);
 
   const result = await service.extract({
     request_id: "req_service",
@@ -73,11 +92,23 @@ test("KnowledgeBaseService delegates extraction to the worker client", async () 
       tags: ["onboarding"],
     },
   ]);
+  assert.deepEqual(logs, [
+    {
+      event: "knowledge_base_extraction_started",
+      request_id: "req_service",
+    },
+    {
+      event: "knowledge_base_extraction_succeeded",
+      request_id: "req_service",
+      status: "SUCCEEDED",
+    },
+  ]);
   assert.deepEqual(result, expectedResponse);
 });
 
 test("KnowledgeBaseService persists failed extraction attempts before rethrowing", async () => {
   const failures: PersistKnowledgeBaseExtractionFailureInput[] = [];
+  const logs: Array<Record<string, unknown>> = [];
   const workerClient: KnowledgeBaseWorkerClient = {
     async extract() {
       throw new KnowledgeBaseWorkerClientError(
@@ -95,9 +126,24 @@ test("KnowledgeBaseService persists failed extraction attempts before rethrowing
     async persistFailure(input) {
       failures.push(input);
     },
+    async findByRequestId() {
+      return null;
+    },
+    async findMany() {
+      return [];
+    },
   };
 
-  const service = new KnowledgeBaseService(workerClient, repository);
+  const logger: KnowledgeBaseServiceLogger = {
+    info(payload) {
+      logs.push(payload);
+    },
+    error(payload) {
+      logs.push(payload);
+    },
+  };
+
+  const service = new KnowledgeBaseService(workerClient, repository, logger);
 
   await assert.rejects(
     () =>
@@ -120,6 +166,17 @@ test("KnowledgeBaseService persists failed extraction attempts before rethrowing
       requestId: "req_failed",
       sourceContent: "Knowledge base content",
       status: "FAILED",
+    },
+  ]);
+  assert.deepEqual(logs, [
+    {
+      event: "knowledge_base_extraction_started",
+      request_id: "req_failed",
+    },
+    {
+      event: "knowledge_base_extraction_failed",
+      request_id: "req_failed",
+      error_code: "EXTRACTION_ERROR",
     },
   ]);
 });

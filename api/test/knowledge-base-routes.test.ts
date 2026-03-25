@@ -62,6 +62,8 @@ test("POST /knowledge-base/extract returns structured extraction output", async 
   });
 
   assert.equal(response.statusCode, 200);
+  assert.ok(typeof response.headers["x-request-id"] === "string");
+  assert.notEqual(response.headers["x-request-id"], "");
   assert.deepEqual(response.json(), {
     request_id: "req_route",
     status: "ok",
@@ -71,6 +73,45 @@ test("POST /knowledge-base/extract returns structured extraction output", async 
       tags: ["onboarding", "knowledge-base"],
     },
   });
+});
+
+test("POST /knowledge-base/extract propagates x-request-id header for tracing", async () => {
+  const workerClient: KnowledgeBaseWorkerClient = {
+    async extract(request) {
+      return {
+        request_id: request.request_id,
+        status: "ok",
+        data: {
+          title: "Getting Started With Clippy",
+          summary: "A concise summary",
+          tags: ["onboarding"],
+        },
+      };
+    },
+  };
+
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseWorkerClient: workerClient,
+  });
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/knowledge-base/extract",
+    headers: {
+      "x-request-id": "trace_header_id",
+    },
+    payload: {
+      request_id: "req_route",
+      source: {
+        type: "text",
+        content: "Knowledge base content",
+      },
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers["x-request-id"], "trace_header_id");
 });
 
 test("POST /knowledge-base/extract rejects invalid input", async () => {

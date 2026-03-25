@@ -23,15 +23,25 @@ type CreateAppOptions = {
 
 export function createApp({
   userRepository,
-  knowledgeBaseWorkerClient = new PythonKnowledgeBaseWorkerClient(),
   knowledgeBaseExtractionRepository = new NoopKnowledgeBaseExtractionRepository(),
+  knowledgeBaseWorkerClient,
 }: CreateAppOptions) {
-  const app = Fastify();
+  const app = Fastify({
+    requestIdHeader: "x-request-id",
+  });
   const userService = new UserService(userRepository);
+  const resolvedKnowledgeBaseWorkerClient =
+    knowledgeBaseWorkerClient ?? new PythonKnowledgeBaseWorkerClient({ logger: app.log });
   const knowledgeBaseService = new KnowledgeBaseService(
-    knowledgeBaseWorkerClient,
+    resolvedKnowledgeBaseWorkerClient,
     knowledgeBaseExtractionRepository,
+    app.log,
   );
+
+  app.addHook("onRequest", (request, reply, done) => {
+    reply.header("x-request-id", request.id);
+    done();
+  });
 
   registerHttpErrorHandler(app);
   registerUserRoutes(app, userService);

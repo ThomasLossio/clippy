@@ -8,7 +8,17 @@ import {
 } from "../src/knowledge-base/knowledge-base-worker-client.js";
 
 test("PythonKnowledgeBaseWorkerClient returns structured knowledge-base output", async () => {
-  const client = new PythonKnowledgeBaseWorkerClient();
+  const logs: Array<Record<string, unknown>> = [];
+  const client = new PythonKnowledgeBaseWorkerClient({
+    logger: {
+      info(payload) {
+        logs.push(payload);
+      },
+      error(payload) {
+        logs.push(payload);
+      },
+    },
+  });
 
   const result = await client.extract({
     request_id: "req_success",
@@ -39,10 +49,22 @@ test("PythonKnowledgeBaseWorkerClient returns structured knowledge-base output",
       tags: ["onboarding", "knowledge-base", "internal-tools"],
     },
   });
+  assert.deepEqual(logs, [
+    {
+      event: "knowledge_base_worker_execution_started",
+      request_id: "req_success",
+      timeout_ms: 5000,
+    },
+  ]);
 });
 
 test("PythonKnowledgeBaseWorkerClient surfaces structured worker errors", async () => {
-  const client = new PythonKnowledgeBaseWorkerClient();
+  const client = new PythonKnowledgeBaseWorkerClient({
+    logger: {
+      info() {},
+      error() {},
+    },
+  });
 
   await assert.rejects(
     () =>
@@ -65,9 +87,14 @@ test("PythonKnowledgeBaseWorkerClient surfaces structured worker errors", async 
 
 test("PythonKnowledgeBaseWorkerClient rejects malformed worker responses", async () => {
   const client = new PythonKnowledgeBaseWorkerClient({
+    logger: {
+      info() {},
+      error() {},
+    },
     runProcess(): WorkerProcessResult {
       return {
         status: 0,
+        signal: null,
         stdout: "{\"status\":\"ok\"}",
         stderr: "",
       };
@@ -97,6 +124,7 @@ test("PythonKnowledgeBaseWorkerClient surfaces worker timeouts as structured err
   const client = new PythonKnowledgeBaseWorkerClient({
     timeoutMs: 50,
     logger: {
+      info() {},
       error(payload) {
         logs.push(payload);
       },
@@ -132,8 +160,8 @@ test("PythonKnowledgeBaseWorkerClient surfaces worker timeouts as structured err
   assert.deepEqual(logs, [
     {
       event: "knowledge_base_worker_timeout",
-      requestId: "req_timeout",
-      timeoutMs: 50,
+      request_id: "req_timeout",
+      timeout_ms: 50,
       stderr: "worker timed out after waiting on extraction",
     },
   ]);
@@ -143,6 +171,7 @@ test("PythonKnowledgeBaseWorkerClient captures stderr when the worker process fa
   const logs: Array<Record<string, unknown>> = [];
   const client = new PythonKnowledgeBaseWorkerClient({
     logger: {
+      info() {},
       error(payload) {
         logs.push(payload);
       },
@@ -178,7 +207,7 @@ test("PythonKnowledgeBaseWorkerClient captures stderr when the worker process fa
   assert.deepEqual(logs, [
     {
       event: "knowledge_base_worker_failure",
-      requestId: "req_failure",
+      request_id: "req_failure",
       status: 1,
       stderr: "Traceback: worker process crashed",
     },
