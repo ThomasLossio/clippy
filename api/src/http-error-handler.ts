@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 
+import { KnowledgeBaseWorkerClientError } from "./knowledge-base/knowledge-base-worker-client.js";
 import {
   DuplicateUserEmailError,
   UserNotFoundError,
@@ -27,6 +28,12 @@ export function registerHttpErrorHandler(app: FastifyInstance) {
         });
       }
 
+      if (error instanceof KnowledgeBaseWorkerClientError) {
+        return reply.status(getKnowledgeBaseWorkerErrorStatusCode(error)).send({
+          message: error.message,
+        });
+      }
+
       app.log.error(error);
 
       return reply.status(500).send({
@@ -34,4 +41,18 @@ export function registerHttpErrorHandler(app: FastifyInstance) {
       });
     },
   );
+}
+
+function getKnowledgeBaseWorkerErrorStatusCode(
+  error: KnowledgeBaseWorkerClientError,
+): number {
+  if (error.code === "INVALID_INPUT" || error.code === "VALIDATION_ERROR") {
+    return 400;
+  }
+
+  if (error.code === "EXTRACTION_ERROR") {
+    return 422;
+  }
+
+  return 502;
 }

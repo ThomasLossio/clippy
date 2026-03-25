@@ -3,47 +3,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-const workerRequestSchema = z.object({
-  request_id: z.string().min(1),
-  source: z.object({
-    type: z.literal("text"),
-    content: z.string().min(1),
-  }),
-  options: z
-    .object({
-      language: z.string().min(1).optional(),
-      max_tags: z.number().int().positive().optional(),
-    })
-    .optional(),
-});
+import {
+  knowledgeBaseWorkerErrorResponseSchema,
+  knowledgeBaseWorkerRequestSchema,
+  knowledgeBaseWorkerResponseSchema,
+  type KnowledgeBaseWorkerRequest,
+  type KnowledgeBaseWorkerSuccessResponse,
+} from "./knowledge-base-contract.js";
 
-const workerSuccessResponseSchema = z.object({
-  request_id: z.string().min(1),
-  status: z.literal("ok"),
-  data: z.object({
-    title: z.string().min(1),
-    summary: z.string().min(1),
-    tags: z.array(z.string().min(1)).min(1),
-  }),
-});
-
-const workerErrorResponseSchema = z.object({
-  request_id: z.string().min(1),
-  status: z.literal("error"),
-  error: z.object({
-    code: z.string().min(1),
-    message: z.string().min(1),
-    stage: z.enum(["load", "normalize", "extract", "validate", "output", "process"]),
-  }),
-});
-
-const workerResponseSchema = z.union([
-  workerSuccessResponseSchema,
-  workerErrorResponseSchema,
-]);
-
-export type KnowledgeBaseWorkerRequest = z.infer<typeof workerRequestSchema>;
-export type KnowledgeBaseWorkerSuccessResponse = z.infer<typeof workerSuccessResponseSchema>;
 export type WorkerProcessResult = {
   status: number | null;
   stdout: string;
@@ -59,14 +26,18 @@ export class KnowledgeBaseWorkerClientError extends Error {
   constructor(
     message: string,
     public readonly code: string,
-    public readonly stage: z.infer<typeof workerErrorResponseSchema>["error"]["stage"],
+    public readonly stage: z.infer<typeof knowledgeBaseWorkerErrorResponseSchema>["error"]["stage"],
   ) {
     super(message);
     this.name = "KnowledgeBaseWorkerClientError";
   }
 }
 
-export class PythonKnowledgeBaseWorkerClient {
+export interface KnowledgeBaseWorkerClient {
+  extract(request: KnowledgeBaseWorkerRequest): Promise<KnowledgeBaseWorkerSuccessResponse>;
+}
+
+export class PythonKnowledgeBaseWorkerClient implements KnowledgeBaseWorkerClient {
   private readonly runProcess: WorkerProcessRunner;
 
   constructor(options: PythonKnowledgeBaseWorkerClientOptions = {}) {
@@ -76,7 +47,7 @@ export class PythonKnowledgeBaseWorkerClient {
   async extract(
     request: KnowledgeBaseWorkerRequest,
   ): Promise<KnowledgeBaseWorkerSuccessResponse> {
-    const payload = workerRequestSchema.parse(request);
+    const payload = knowledgeBaseWorkerRequestSchema.parse(request);
     const result = this.runProcess(JSON.stringify(payload));
 
     if (result.status !== 0) {
@@ -99,7 +70,7 @@ export class PythonKnowledgeBaseWorkerClient {
       );
     }
 
-    const response = workerResponseSchema.safeParse(parsedResponse);
+    const response = knowledgeBaseWorkerResponseSchema.safeParse(parsedResponse);
 
     if (!response.success) {
       throw new KnowledgeBaseWorkerClientError(
