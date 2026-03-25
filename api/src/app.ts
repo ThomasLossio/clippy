@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import swagger from "@fastify/swagger";
 
 import { registerHttpErrorHandler } from "./http-error-handler.js";
 import {
@@ -43,9 +44,23 @@ export function createApp({
     done();
   });
 
+  app.register(swagger, {
+    openapi: {
+      openapi: "3.0.3",
+      info: {
+        title: "Clippy API",
+        version: "1.0.0",
+      },
+    },
+  });
+
   registerHttpErrorHandler(app);
-  registerUserRoutes(app, userService);
-  registerKnowledgeBaseRoutes(app, knowledgeBaseService);
+  app.after(() => {
+    registerUserRoutes(app, userService);
+    registerKnowledgeBaseRoutes(app, knowledgeBaseService);
+
+    app.get("/documentation/json", async () => app.swagger());
+  });
 
   return app;
 }

@@ -4,12 +4,13 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=.env --watch --import tsx src/server.ts",
-    "test": "node --env-file=.env.test --import tsx --test test/user-service.test.ts test/users-routes.test.ts test/knowledge-base-worker-client.test.ts test/knowledge-base-service.test.ts test/knowledge-base-routes.test.ts test/knowledge-base-routes.integration.test.ts",
+    "test": "node --env-file=.env.test --import tsx --test test/user-service.test.ts test/users-routes.test.ts test/knowledge-base-worker-client.test.ts test/knowledge-base-service.test.ts test/knowledge-base-routes.test.ts test/knowledge-base-routes.integration.test.ts test/openapi.test.ts",
     "test:integration": "node --env-file=.env.test --import tsx --test test/prisma-user-repository.integration.test.ts test/prisma-knowledge-base-extraction-repository.integration.test.ts",
     "prisma:db:push": "prisma db push --skip-generate",
     "prisma:generate": "prisma generate"
   },
   "dependencies": {
+    "@fastify/swagger": "^9.7.0",
     "@prisma/client": "^6.6.0",
     "fastify": "^5.2.1",
     "zod": "^3.24.2"

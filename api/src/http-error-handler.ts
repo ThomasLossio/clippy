@@ -17,6 +17,12 @@ export function registerHttpErrorHandler(app: FastifyInstance) {
         });
       }
 
+      if ("validation" in error) {
+        return reply.status(400).send({
+          message: "Validation failed",
+        });
+      }
+
       if (error instanceof DuplicateUserEmailError) {
         return reply.status(409).send({
           message: error.message,
