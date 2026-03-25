@@ -92,6 +92,7 @@ Before committing, review:
 
 - api/: HTTP layer + business logic + persistence
 - worker/: AI processing and extraction pipelines
+- web/ → frontend (Next.js)
 
 Do not mix responsibilities.
 
@@ -162,3 +163,28 @@ A task is only complete when:
 - code is readable
 - behavior is validated
 - commit is created
+
+## Boundaries
+
+- API must not contain worker logic
+- Worker must not depend on API
+- Web must consume API only (never call worker directly)
+- All cross-boundary communication must use explicit contracts
+
+## Contracts
+
+- All integrations between apps must use explicit request/response contracts
+- Contracts must be validated at boundaries
+- Contracts must be tested (unit or integration)
+
+## Development Philosophy
+
+- Prefer simple, synchronous solutions first
+- Avoid premature infrastructure (queues, async jobs, etc)
+- Keep systems deterministic and testable
+- Introduce complexity only when required by real use
+
+## Observability
+
+- All operations must be traceable via request_id
+- Log meaningful events without leaking sensitive data
