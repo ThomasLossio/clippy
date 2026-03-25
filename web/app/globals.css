@@ -69,10 +69,11 @@ textarea {
   line-height: 1.65;
 }
 
-.panel-grid {
+.workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: 20px;
+  align-items: start;
 }
 
 .panel {
@@ -137,6 +138,7 @@ textarea {
   cursor: wait;
 }
 
+.preview-panel,
 .result-panel {
   padding: 22px;
 }
@@ -150,6 +152,45 @@ textarea {
   display: grid;
   gap: 20px;
   margin-top: 18px;
+}
+
+.markdown-preview {
+  margin-top: 18px;
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.markdown-preview > :first-child {
+  margin-top: 0;
+}
+
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3,
+.markdown-preview p,
+.markdown-preview ul,
+.markdown-preview ol,
+.markdown-preview blockquote {
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+
+.markdown-preview h1,
+.markdown-preview h2,
+.markdown-preview h3 {
+  line-height: 1.15;
+}
+
+.markdown-preview ul,
+.markdown-preview ol {
+  padding-left: 22px;
+}
+
+.markdown-preview code {
+  padding: 0.12rem 0.35rem;
+  border-radius: 6px;
+  background: rgba(72, 52, 33, 0.08);
+  font-size: 0.94em;
 }
 
 .result-value,
@@ -187,7 +228,7 @@ textarea {
 }
 
 @media (max-width: 920px) {
-  .panel-grid {
+  .workspace-grid {
     grid-template-columns: 1fr;
   }
 

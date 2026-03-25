@@ -6,6 +6,7 @@ import {
   extractKnowledgeBase,
   type KnowledgeBaseExtractionResult,
 } from "../lib/knowledge-base-client";
+import { MarkdownPreview } from "./markdown-preview";
 
 const initialMarkdown = `# Sample Knowledge Base Entry
 
@@ -49,7 +50,7 @@ export function KnowledgeBaseExtractor() {
         </p>
       </section>
 
-      <section className="panel-grid">
+      <section className="workspace-grid">
         <form className="panel editor-panel" onSubmit={handleSubmit}>
           <label className="label" htmlFor="markdown-input">
             Markdown
@@ -66,6 +67,8 @@ export function KnowledgeBaseExtractor() {
             {isSubmitting ? "Extracting..." : "Extract"}
           </button>
         </form>
+
+        <MarkdownPreview content={content} />
 
         <section className="panel result-panel" aria-live="polite">
           <div className="result-header">
