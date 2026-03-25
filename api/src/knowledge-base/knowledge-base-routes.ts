@@ -8,6 +8,12 @@ const knowledgeBaseExtractionParamsSchema = z.object({
   requestId: z.string().min(1),
 });
 
+const knowledgeBaseExtractionListQuerySchema = z.object({
+  limit: z.coerce.number().int().positive().optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+  status: z.enum(["SUCCEEDED", "FAILED"]).optional(),
+});
+
 export function registerKnowledgeBaseRoutes(
   app: FastifyInstance,
   knowledgeBaseService: KnowledgeBaseService,
@@ -26,8 +32,9 @@ export function registerKnowledgeBaseRoutes(
     return reply.send(result);
   });
 
-  app.get("/knowledge-base/extractions", async (_request, reply) => {
-    const result = await knowledgeBaseService.listExtractions();
+  app.get("/knowledge-base/extractions", async (request, reply) => {
+    const query = knowledgeBaseExtractionListQuerySchema.parse(request.query);
+    const result = await knowledgeBaseService.listExtractions(query);
 
     return reply.send(result);
   });

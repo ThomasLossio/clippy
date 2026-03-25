@@ -1,6 +1,7 @@
 import { KnowledgeBaseExtractionNotFoundError } from "./knowledge-base-errors.js";
 import { KnowledgeBaseWorkerClientError } from "./knowledge-base-worker-client.js";
 import type {
+  ListKnowledgeBaseExtractionsQuery,
   KnowledgeBaseExtractionRepository,
   KnowledgeBaseExtractionRecord,
 } from "./knowledge-base-extraction-repository.js";
@@ -76,8 +77,10 @@ export class KnowledgeBaseService {
     return extraction;
   }
 
-  listExtractions(): Promise<KnowledgeBaseExtractionRecord[]> {
-    return this.extractionRepository.findMany();
+  listExtractions(
+    query: ListKnowledgeBaseExtractionsQuery = {},
+  ): Promise<KnowledgeBaseExtractionRecord[]> {
+    return this.extractionRepository.findMany(query);
   }
 }
 

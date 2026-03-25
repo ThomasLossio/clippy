@@ -122,3 +122,44 @@ test("PrismaKnowledgeBaseExtractionRepository lists persisted extractions ordere
   assert.equal(records[0]?.requestId, "req_second");
   assert.equal(records[1]?.requestId, "req_first");
 });
+
+test("PrismaKnowledgeBaseExtractionRepository applies pagination and status filters when listing extractions", async () => {
+  await prisma.knowledgeBaseExtraction.create({
+    data: {
+      requestId: "req_failed_oldest",
+      sourceContent: "Oldest failed content",
+      status: "FAILED",
+      tags: [],
+    },
+  });
+
+  await prisma.knowledgeBaseExtraction.create({
+    data: {
+      requestId: "req_succeeded_middle",
+      sourceContent: "Succeeded content",
+      status: "SUCCEEDED",
+      title: "Succeeded title",
+      summary: "Succeeded summary",
+      tags: ["succeeded"],
+    },
+  });
+
+  await prisma.knowledgeBaseExtraction.create({
+    data: {
+      requestId: "req_failed_newest",
+      sourceContent: "Newest failed content",
+      status: "FAILED",
+      tags: [],
+    },
+  });
+
+  const records = await repository.findMany({
+    limit: 1,
+    offset: 0,
+    status: "FAILED",
+  });
+
+  assert.equal(records.length, 1);
+  assert.equal(records[0]?.requestId, "req_failed_newest");
+  assert.equal(records[0]?.status, "FAILED");
+});

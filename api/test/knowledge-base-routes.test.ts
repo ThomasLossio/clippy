@@ -301,7 +301,12 @@ test("GET /knowledge-base/extractions lists persisted extractions", async () => 
       async findByRequestId() {
         return null;
       },
-      async findMany() {
+      async findMany(query) {
+        assert.deepEqual(query, {
+          limit: 1,
+          offset: 1,
+          status: "FAILED",
+        });
         return extractionRecords;
       },
     },
@@ -309,7 +314,7 @@ test("GET /knowledge-base/extractions lists persisted extractions", async () => 
 
   const response = await app.inject({
     method: "GET",
-    url: "/knowledge-base/extractions",
+    url: "/knowledge-base/extractions?limit=1&offset=1&status=FAILED",
   });
 
   assert.equal(response.statusCode, 200);
@@ -333,4 +338,30 @@ test("GET /knowledge-base/extractions lists persisted extractions", async () => 
       createdAt: "2026-03-24T01:00:00.000Z",
     },
   ]);
+});
+
+test("GET /knowledge-base/extractions rejects invalid query params", async () => {
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseExtractionRepository: {
+      async persistSuccess() {},
+      async persistFailure() {},
+      async findByRequestId() {
+        return null;
+      },
+      async findMany() {
+        return [];
+      },
+    },
+  });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/knowledge-base/extractions?limit=0&offset=-1&status=UNKNOWN",
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.deepEqual(response.json(), {
+    message: "Validation failed",
+  });
 });

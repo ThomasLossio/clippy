@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import type {
   KnowledgeBaseExtractionRecord,
   KnowledgeBaseExtractionRepository,
+  ListKnowledgeBaseExtractionsQuery,
   PersistKnowledgeBaseExtractionFailureInput,
   PersistKnowledgeBaseExtractionSuccessInput,
 } from "./knowledge-base-extraction-repository.js";
@@ -49,8 +50,15 @@ export class PrismaKnowledgeBaseExtractionRepository
     return mapRecord(record);
   }
 
-  async findMany(): Promise<KnowledgeBaseExtractionRecord[]> {
+  async findMany(
+    query: ListKnowledgeBaseExtractionsQuery = {},
+  ): Promise<KnowledgeBaseExtractionRecord[]> {
     const records = await this.prisma.knowledgeBaseExtraction.findMany({
+      where: {
+        status: query.status,
+      },
+      skip: query.offset,
+      take: query.limit,
       orderBy: { createdAt: "desc" },
     });
 

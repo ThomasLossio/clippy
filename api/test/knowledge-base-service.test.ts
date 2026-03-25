@@ -6,6 +6,7 @@ import { KnowledgeBaseWorkerClientError } from "../src/knowledge-base/knowledge-
 import type {
   KnowledgeBaseExtractionRecord,
   KnowledgeBaseExtractionRepository,
+  ListKnowledgeBaseExtractionsQuery,
   PersistKnowledgeBaseExtractionFailureInput,
   PersistKnowledgeBaseExtractionSuccessInput,
 } from "../src/knowledge-base/knowledge-base-extraction-repository.js";
@@ -269,6 +270,7 @@ test("KnowledgeBaseService lists persisted extractions", async () => {
       createdAt: new Date("2026-03-24T01:00:00.000Z"),
     },
   ];
+  const queries: ListKnowledgeBaseExtractionsQuery[] = [];
 
   const repository: KnowledgeBaseExtractionRepository = {
     async persistSuccess() {
@@ -280,7 +282,8 @@ test("KnowledgeBaseService lists persisted extractions", async () => {
     async findByRequestId() {
       return null;
     },
-    async findMany() {
+    async findMany(query) {
+      queries.push(query);
       return expectedRecords;
     },
   };
@@ -290,7 +293,18 @@ test("KnowledgeBaseService lists persisted extractions", async () => {
     repository,
   );
 
-  const result = await service.listExtractions();
+  const result = await service.listExtractions({
+    limit: 10,
+    offset: 5,
+    status: "FAILED",
+  });
 
+  assert.deepEqual(queries, [
+    {
+      limit: 10,
+      offset: 5,
+      status: "FAILED",
+    },
+  ]);
   assert.deepEqual(result, expectedRecords);
 });

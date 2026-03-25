@@ -10,6 +10,12 @@ export type KnowledgeBaseExtractionRecord = {
   createdAt: Date;
 };
 
+export type ListKnowledgeBaseExtractionsQuery = {
+  limit?: number;
+  offset?: number;
+  status?: KnowledgeBaseExtractionStatus;
+};
+
 export type PersistKnowledgeBaseExtractionSuccessInput = {
   requestId: string;
   sourceContent: string;
@@ -29,7 +35,7 @@ export interface KnowledgeBaseExtractionRepository {
   persistSuccess(input: PersistKnowledgeBaseExtractionSuccessInput): Promise<void>;
   persistFailure(input: PersistKnowledgeBaseExtractionFailureInput): Promise<void>;
   findByRequestId(requestId: string): Promise<KnowledgeBaseExtractionRecord | null>;
-  findMany(): Promise<KnowledgeBaseExtractionRecord[]>;
+  findMany(query?: ListKnowledgeBaseExtractionsQuery): Promise<KnowledgeBaseExtractionRecord[]>;
 }
 
 export class NoopKnowledgeBaseExtractionRepository
