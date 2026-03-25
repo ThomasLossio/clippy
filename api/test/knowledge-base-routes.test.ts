@@ -365,3 +365,88 @@ test("GET /knowledge-base/extractions rejects invalid query params", async () =>
     message: "Validation failed",
   });
 });
+
+test("POST /knowledge-base/extractions/:requestId/reprocess reuses the existing extraction source", async () => {
+  const workerClient: KnowledgeBaseWorkerClient = {
+    async extract(request) {
+      return {
+        request_id: request.request_id,
+        status: "ok",
+        data: {
+          title: "Reprocessed title",
+          summary: "Reprocessed summary",
+          tags: ["reprocessed"],
+        },
+      };
+    },
+  };
+
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseWorkerClient: workerClient,
+    knowledgeBaseExtractionRepository: {
+      async persistSuccess() {},
+      async persistFailure() {},
+      async findByRequestId() {
+        return {
+          requestId: "req_reprocess",
+          sourceContent: "Stored source content",
+          status: "FAILED",
+          title: null,
+          summary: null,
+          tags: [],
+          createdAt: new Date("2026-03-24T00:00:00.000Z"),
+        };
+      },
+      async findMany() {
+        return [];
+      },
+    },
+  });
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/knowledge-base/extractions/req_reprocess/reprocess",
+    headers: {
+      "x-request-id": "trace_reprocess_id",
+    },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers["x-request-id"], "trace_reprocess_id");
+  assert.deepEqual(response.json(), {
+    request_id: "req_reprocess",
+    status: "ok",
+    data: {
+      title: "Reprocessed title",
+      summary: "Reprocessed summary",
+      tags: ["reprocessed"],
+    },
+  });
+});
+
+test("POST /knowledge-base/extractions/:requestId/reprocess returns 404 when the extraction does not exist", async () => {
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseExtractionRepository: {
+      async persistSuccess() {},
+      async persistFailure() {},
+      async findByRequestId() {
+        return null;
+      },
+      async findMany() {
+        return [];
+      },
+    },
+  });
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/knowledge-base/extractions/req_missing/reprocess",
+  });
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(response.json(), {
+    message: "Knowledge-base extraction not found",
+  });
+});

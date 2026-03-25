@@ -32,6 +32,13 @@ export function registerKnowledgeBaseRoutes(
     return reply.send(result);
   });
 
+  app.post("/knowledge-base/extractions/:requestId/reprocess", async (request, reply) => {
+    const params = knowledgeBaseExtractionParamsSchema.parse(request.params);
+    const result = await knowledgeBaseService.reprocessExtraction(params.requestId);
+
+    return reply.send(result);
+  });
+
   app.get("/knowledge-base/extractions", async (request, reply) => {
     const query = knowledgeBaseExtractionListQuerySchema.parse(request.query);
     const result = await knowledgeBaseService.listExtractions(query);

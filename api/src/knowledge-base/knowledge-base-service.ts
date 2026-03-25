@@ -77,6 +77,18 @@ export class KnowledgeBaseService {
     return extraction;
   }
 
+  async reprocessExtraction(requestId: string): Promise<KnowledgeBaseWorkerSuccessResponse> {
+    const extraction = await this.getExtractionByRequestId(requestId);
+
+    return this.extract({
+      request_id: extraction.requestId,
+      source: {
+        type: "text",
+        content: extraction.sourceContent,
+      },
+    });
+  }
+
   listExtractions(
     query: ListKnowledgeBaseExtractionsQuery = {},
   ): Promise<KnowledgeBaseExtractionRecord[]> {
