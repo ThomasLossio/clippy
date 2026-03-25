@@ -1,7 +1,12 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 
 import { knowledgeBaseWorkerRequestSchema } from "./knowledge-base-contract.js";
 import { KnowledgeBaseService } from "./knowledge-base-service.js";
+
+const knowledgeBaseExtractionParamsSchema = z.object({
+  requestId: z.string().min(1),
+});
 
 export function registerKnowledgeBaseRoutes(
   app: FastifyInstance,
@@ -10,6 +15,19 @@ export function registerKnowledgeBaseRoutes(
   app.post("/knowledge-base/extract", async (request, reply) => {
     const body = knowledgeBaseWorkerRequestSchema.parse(request.body);
     const result = await knowledgeBaseService.extract(body);
+
+    return reply.send(result);
+  });
+
+  app.get("/knowledge-base/extractions/:requestId", async (request, reply) => {
+    const params = knowledgeBaseExtractionParamsSchema.parse(request.params);
+    const result = await knowledgeBaseService.getExtractionByRequestId(params.requestId);
+
+    return reply.send(result);
+  });
+
+  app.get("/knowledge-base/extractions", async (_request, reply) => {
+    const result = await knowledgeBaseService.listExtractions();
 
     return reply.send(result);
   });

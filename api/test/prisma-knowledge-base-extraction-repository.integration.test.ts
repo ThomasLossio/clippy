@@ -68,3 +68,57 @@ test("PrismaKnowledgeBaseExtractionRepository persists failed extraction attempt
   assert.deepEqual(records[0]?.tags, []);
   assert.ok(records[0]?.createdAt instanceof Date);
 });
+
+test("PrismaKnowledgeBaseExtractionRepository reads a persisted extraction by request id", async () => {
+  await prisma.knowledgeBaseExtraction.create({
+    data: {
+      requestId: "req_lookup",
+      sourceContent: "Knowledge base content",
+      status: "SUCCEEDED",
+      title: "Getting Started With Clippy",
+      summary: "A concise summary",
+      tags: ["onboarding"],
+    },
+  });
+
+  const record = await repository.findByRequestId("req_lookup");
+
+  assert.deepEqual(record, {
+    requestId: "req_lookup",
+    sourceContent: "Knowledge base content",
+    status: "SUCCEEDED",
+    title: "Getting Started With Clippy",
+    summary: "A concise summary",
+    tags: ["onboarding"],
+    createdAt: record?.createdAt,
+  });
+  assert.ok(record?.createdAt instanceof Date);
+});
+
+test("PrismaKnowledgeBaseExtractionRepository lists persisted extractions ordered by creation date descending", async () => {
+  await prisma.knowledgeBaseExtraction.create({
+    data: {
+      requestId: "req_first",
+      sourceContent: "First content",
+      status: "FAILED",
+      tags: [],
+    },
+  });
+
+  await prisma.knowledgeBaseExtraction.create({
+    data: {
+      requestId: "req_second",
+      sourceContent: "Second content",
+      status: "SUCCEEDED",
+      title: "Second title",
+      summary: "Second summary",
+      tags: ["second"],
+    },
+  });
+
+  const records = await repository.findMany();
+
+  assert.equal(records.length, 2);
+  assert.equal(records[0]?.requestId, "req_second");
+  assert.equal(records[1]?.requestId, "req_first");
+});

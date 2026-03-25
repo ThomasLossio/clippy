@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 
 import type {
+  KnowledgeBaseExtractionRecord,
   KnowledgeBaseExtractionRepository,
   PersistKnowledgeBaseExtractionFailureInput,
   PersistKnowledgeBaseExtractionSuccessInput,
@@ -34,4 +35,45 @@ export class PrismaKnowledgeBaseExtractionRepository
       },
     });
   }
+
+  async findByRequestId(requestId: string): Promise<KnowledgeBaseExtractionRecord | null> {
+    const record = await this.prisma.knowledgeBaseExtraction.findFirst({
+      where: { requestId },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    return mapRecord(record);
+  }
+
+  async findMany(): Promise<KnowledgeBaseExtractionRecord[]> {
+    const records = await this.prisma.knowledgeBaseExtraction.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+
+    return records.map(mapRecord);
+  }
+}
+
+function mapRecord(record: {
+  requestId: string;
+  sourceContent: string;
+  status: "SUCCEEDED" | "FAILED";
+  title: string | null;
+  summary: string | null;
+  tags: string[];
+  createdAt: Date;
+}): KnowledgeBaseExtractionRecord {
+  return {
+    requestId: record.requestId,
+    sourceContent: record.sourceContent,
+    status: record.status,
+    title: record.title,
+    summary: record.summary,
+    tags: record.tags,
+    createdAt: record.createdAt,
+  };
 }

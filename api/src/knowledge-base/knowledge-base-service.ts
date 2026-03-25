@@ -1,5 +1,7 @@
+import { KnowledgeBaseExtractionNotFoundError } from "./knowledge-base-errors.js";
 import type {
   KnowledgeBaseExtractionRepository,
+  KnowledgeBaseExtractionRecord,
 } from "./knowledge-base-extraction-repository.js";
 import type {
   KnowledgeBaseWorkerClient,
@@ -38,5 +40,19 @@ export class KnowledgeBaseService {
 
       throw error;
     }
+  }
+
+  async getExtractionByRequestId(requestId: string): Promise<KnowledgeBaseExtractionRecord> {
+    const extraction = await this.extractionRepository.findByRequestId(requestId);
+
+    if (!extraction) {
+      throw new KnowledgeBaseExtractionNotFoundError(requestId);
+    }
+
+    return extraction;
+  }
+
+  listExtractions(): Promise<KnowledgeBaseExtractionRecord[]> {
+    return this.extractionRepository.findMany();
   }
 }

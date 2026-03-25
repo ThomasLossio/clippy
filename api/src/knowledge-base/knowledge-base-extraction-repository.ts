@@ -1,5 +1,15 @@
 export type KnowledgeBaseExtractionStatus = "SUCCEEDED" | "FAILED";
 
+export type KnowledgeBaseExtractionRecord = {
+  requestId: string;
+  sourceContent: string;
+  status: KnowledgeBaseExtractionStatus;
+  title: string | null;
+  summary: string | null;
+  tags: string[];
+  createdAt: Date;
+};
+
 export type PersistKnowledgeBaseExtractionSuccessInput = {
   requestId: string;
   sourceContent: string;
@@ -18,6 +28,8 @@ export type PersistKnowledgeBaseExtractionFailureInput = {
 export interface KnowledgeBaseExtractionRepository {
   persistSuccess(input: PersistKnowledgeBaseExtractionSuccessInput): Promise<void>;
   persistFailure(input: PersistKnowledgeBaseExtractionFailureInput): Promise<void>;
+  findByRequestId(requestId: string): Promise<KnowledgeBaseExtractionRecord | null>;
+  findMany(): Promise<KnowledgeBaseExtractionRecord[]>;
 }
 
 export class NoopKnowledgeBaseExtractionRepository
@@ -26,4 +38,12 @@ export class NoopKnowledgeBaseExtractionRepository
   async persistSuccess(): Promise<void> {}
 
   async persistFailure(): Promise<void> {}
+
+  async findByRequestId(): Promise<KnowledgeBaseExtractionRecord | null> {
+    return null;
+  }
+
+  async findMany(): Promise<KnowledgeBaseExtractionRecord[]> {
+    return [];
+  }
 }

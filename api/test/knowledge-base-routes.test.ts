@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createApp } from "../src/app.js";
+import type { KnowledgeBaseExtractionRecord } from "../src/knowledge-base/knowledge-base-extraction-repository.js";
+import { KnowledgeBaseExtractionNotFoundError } from "../src/knowledge-base/knowledge-base-errors.js";
 import {
   KnowledgeBaseWorkerClientError,
   type KnowledgeBaseWorkerClient,
@@ -158,4 +160,136 @@ test("POST /knowledge-base/extract maps worker timeouts through the global handl
   assert.deepEqual(response.json(), {
     message: "Worker process timed out",
   });
+});
+
+test("GET /knowledge-base/extractions/:requestId returns a persisted extraction", async () => {
+  const extractionRecord: KnowledgeBaseExtractionRecord = {
+    requestId: "req_read",
+    sourceContent: "Knowledge base content",
+    status: "SUCCEEDED",
+    title: "Getting Started With Clippy",
+    summary: "A concise summary",
+    tags: ["onboarding"],
+    createdAt: new Date("2026-03-24T00:00:00.000Z"),
+  };
+
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseExtractionRepository: {
+      async persistSuccess() {},
+      async persistFailure() {},
+      async findByRequestId() {
+        return extractionRecord;
+      },
+      async findMany() {
+        return [];
+      },
+    },
+  });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/knowledge-base/extractions/req_read",
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), {
+    requestId: "req_read",
+    sourceContent: "Knowledge base content",
+    status: "SUCCEEDED",
+    title: "Getting Started With Clippy",
+    summary: "A concise summary",
+    tags: ["onboarding"],
+    createdAt: "2026-03-24T00:00:00.000Z",
+  });
+});
+
+test("GET /knowledge-base/extractions/:requestId returns 404 when the extraction does not exist", async () => {
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseExtractionRepository: {
+      async persistSuccess() {},
+      async persistFailure() {},
+      async findByRequestId() {
+        return null;
+      },
+      async findMany() {
+        return [];
+      },
+    },
+  });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/knowledge-base/extractions/req_missing",
+  });
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(response.json(), {
+    message: "Knowledge-base extraction not found",
+  });
+});
+
+test("GET /knowledge-base/extractions lists persisted extractions", async () => {
+  const extractionRecords: KnowledgeBaseExtractionRecord[] = [
+    {
+      requestId: "req_one",
+      sourceContent: "First content",
+      status: "SUCCEEDED",
+      title: "Title One",
+      summary: "Summary One",
+      tags: ["one"],
+      createdAt: new Date("2026-03-24T00:00:00.000Z"),
+    },
+    {
+      requestId: "req_two",
+      sourceContent: "Second content",
+      status: "FAILED",
+      title: null,
+      summary: null,
+      tags: [],
+      createdAt: new Date("2026-03-24T01:00:00.000Z"),
+    },
+  ];
+
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseExtractionRepository: {
+      async persistSuccess() {},
+      async persistFailure() {},
+      async findByRequestId() {
+        return null;
+      },
+      async findMany() {
+        return extractionRecords;
+      },
+    },
+  });
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/knowledge-base/extractions",
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), [
+    {
+      requestId: "req_one",
+      sourceContent: "First content",
+      status: "SUCCEEDED",
+      title: "Title One",
+      summary: "Summary One",
+      tags: ["one"],
+      createdAt: "2026-03-24T00:00:00.000Z",
+    },
+    {
+      requestId: "req_two",
+      sourceContent: "Second content",
+      status: "FAILED",
+      title: null,
+      summary: null,
+      tags: [],
+      createdAt: "2026-03-24T01:00:00.000Z",
+    },
+  ]);
 });

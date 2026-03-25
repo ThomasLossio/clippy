@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 
+import { KnowledgeBaseExtractionNotFoundError } from "./knowledge-base/knowledge-base-errors.js";
 import { KnowledgeBaseWorkerClientError } from "./knowledge-base/knowledge-base-worker-client.js";
 import {
   DuplicateUserEmailError,
@@ -23,6 +24,12 @@ export function registerHttpErrorHandler(app: FastifyInstance) {
       }
 
       if (error instanceof UserNotFoundError) {
+        return reply.status(404).send({
+          message: error.message,
+        });
+      }
+
+      if (error instanceof KnowledgeBaseExtractionNotFoundError) {
         return reply.status(404).send({
           message: error.message,
         });

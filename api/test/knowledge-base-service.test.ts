@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { KnowledgeBaseExtractionNotFoundError } from "../src/knowledge-base/knowledge-base-errors.js";
 import { KnowledgeBaseWorkerClientError } from "../src/knowledge-base/knowledge-base-worker-client.js";
 import type {
+  KnowledgeBaseExtractionRecord,
   KnowledgeBaseExtractionRepository,
   PersistKnowledgeBaseExtractionFailureInput,
   PersistKnowledgeBaseExtractionSuccessInput,
@@ -120,4 +122,118 @@ test("KnowledgeBaseService persists failed extraction attempts before rethrowing
       status: "FAILED",
     },
   ]);
+});
+
+test("KnowledgeBaseService returns a persisted extraction by request id", async () => {
+  const expectedRecord: KnowledgeBaseExtractionRecord = {
+    requestId: "req_read",
+    sourceContent: "Knowledge base content",
+    status: "SUCCEEDED",
+    title: "Getting Started With Clippy",
+    summary: "A concise summary",
+    tags: ["onboarding"],
+    createdAt: new Date("2026-03-24T00:00:00.000Z"),
+  };
+
+  const repository: KnowledgeBaseExtractionRepository = {
+    async persistSuccess() {
+      throw new Error("not implemented");
+    },
+    async persistFailure() {
+      throw new Error("not implemented");
+    },
+    async findByRequestId() {
+      return expectedRecord;
+    },
+    async findMany() {
+      return [];
+    },
+  };
+
+  const service = new KnowledgeBaseService(
+    { extract: async () => { throw new Error("not implemented"); } },
+    repository,
+  );
+
+  const result = await service.getExtractionByRequestId("req_read");
+
+  assert.deepEqual(result, expectedRecord);
+});
+
+test("KnowledgeBaseService throws when a persisted extraction does not exist", async () => {
+  const repository: KnowledgeBaseExtractionRepository = {
+    async persistSuccess() {
+      throw new Error("not implemented");
+    },
+    async persistFailure() {
+      throw new Error("not implemented");
+    },
+    async findByRequestId() {
+      return null;
+    },
+    async findMany() {
+      return [];
+    },
+  };
+
+  const service = new KnowledgeBaseService(
+    { extract: async () => { throw new Error("not implemented"); } },
+    repository,
+  );
+
+  await assert.rejects(
+    () => service.getExtractionByRequestId("req_missing"),
+    (error: unknown) => {
+      assert.ok(error instanceof KnowledgeBaseExtractionNotFoundError);
+      assert.equal(error.requestId, "req_missing");
+      return true;
+    },
+  );
+});
+
+test("KnowledgeBaseService lists persisted extractions", async () => {
+  const expectedRecords: KnowledgeBaseExtractionRecord[] = [
+    {
+      requestId: "req_one",
+      sourceContent: "One",
+      status: "SUCCEEDED",
+      title: "Title One",
+      summary: "Summary One",
+      tags: ["one"],
+      createdAt: new Date("2026-03-24T00:00:00.000Z"),
+    },
+    {
+      requestId: "req_two",
+      sourceContent: "Two",
+      status: "FAILED",
+      title: null,
+      summary: null,
+      tags: [],
+      createdAt: new Date("2026-03-24T01:00:00.000Z"),
+    },
+  ];
+
+  const repository: KnowledgeBaseExtractionRepository = {
+    async persistSuccess() {
+      throw new Error("not implemented");
+    },
+    async persistFailure() {
+      throw new Error("not implemented");
+    },
+    async findByRequestId() {
+      return null;
+    },
+    async findMany() {
+      return expectedRecords;
+    },
+  };
+
+  const service = new KnowledgeBaseService(
+    { extract: async () => { throw new Error("not implemented"); } },
+    repository,
+  );
+
+  const result = await service.listExtractions();
+
+  assert.deepEqual(result, expectedRecords);
 });
