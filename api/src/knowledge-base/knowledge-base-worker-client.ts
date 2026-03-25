@@ -13,14 +13,22 @@ import {
 
 export type WorkerProcessResult = {
   status: number | null;
+  signal: NodeJS.Signals | null;
   stdout: string;
   stderr: string;
 };
 
-type WorkerProcessRunner = (input: string) => WorkerProcessResult;
+type WorkerProcessRunner = (input: string, timeoutMs: number) => WorkerProcessResult;
+type KnowledgeBaseWorkerLogger = {
+  error(payload: Record<string, unknown>): void;
+};
 type PythonKnowledgeBaseWorkerClientOptions = {
   runProcess?: WorkerProcessRunner;
+  timeoutMs?: number;
+  logger?: KnowledgeBaseWorkerLogger;
 };
+
+const DEFAULT_TIMEOUT_MS = 5_000;
 
 export class KnowledgeBaseWorkerClientError extends Error {
   constructor(
@@ -39,20 +47,46 @@ export interface KnowledgeBaseWorkerClient {
 
 export class PythonKnowledgeBaseWorkerClient implements KnowledgeBaseWorkerClient {
   private readonly runProcess: WorkerProcessRunner;
+  private readonly timeoutMs: number;
+  private readonly logger: KnowledgeBaseWorkerLogger;
 
   constructor(options: PythonKnowledgeBaseWorkerClientOptions = {}) {
     this.runProcess = options.runProcess ?? runWorkerProcess;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.logger = options.logger ?? console;
   }
 
   async extract(
     request: KnowledgeBaseWorkerRequest,
   ): Promise<KnowledgeBaseWorkerSuccessResponse> {
     const payload = knowledgeBaseWorkerRequestSchema.parse(request);
-    const result = this.runProcess(JSON.stringify(payload));
+    const result = this.runProcess(JSON.stringify(payload), this.timeoutMs);
+
+    if (result.signal === "SIGTERM" && result.status === null) {
+      this.logger.error({
+        event: "knowledge_base_worker_timeout",
+        requestId: payload.request_id,
+        timeoutMs: this.timeoutMs,
+        stderr: sanitizeStderr(result.stderr),
+      });
+
+      throw new KnowledgeBaseWorkerClientError(
+        "Worker process timed out",
+        "WORKER_TIMEOUT",
+        "process",
+      );
+    }
 
     if (result.status !== 0) {
+      this.logger.error({
+        event: "knowledge_base_worker_failure",
+        requestId: payload.request_id,
+        status: result.status,
+        stderr: sanitizeStderr(result.stderr),
+      });
+
       throw new KnowledgeBaseWorkerClientError(
-        result.stderr.trim() || "Worker process failed",
+        "Worker process failed",
         "WORKER_PROCESS_ERROR",
         "process",
       );
@@ -92,7 +126,7 @@ export class PythonKnowledgeBaseWorkerClient implements KnowledgeBaseWorkerClien
   }
 }
 
-function runWorkerProcess(input: string): WorkerProcessResult {
+function runWorkerProcess(input: string, timeoutMs: number): WorkerProcessResult {
   const currentFilePath = fileURLToPath(import.meta.url);
   const currentDirectory = path.dirname(currentFilePath);
   const repositoryRoot = path.resolve(currentDirectory, "..", "..", "..");
@@ -101,11 +135,17 @@ function runWorkerProcess(input: string): WorkerProcessResult {
     cwd: repositoryRoot,
     encoding: "utf-8",
     input,
+    timeout: timeoutMs,
   });
 
   return {
     status: result.status,
+    signal: result.signal,
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? "",
   };
+}
+
+function sanitizeStderr(stderr: string): string {
+  return stderr.trim().slice(0, 500);
 }

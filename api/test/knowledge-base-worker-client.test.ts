@@ -91,3 +91,96 @@ test("PythonKnowledgeBaseWorkerClient rejects malformed worker responses", async
     },
   );
 });
+
+test("PythonKnowledgeBaseWorkerClient surfaces worker timeouts as structured errors", async () => {
+  const logs: Array<Record<string, unknown>> = [];
+  const client = new PythonKnowledgeBaseWorkerClient({
+    timeoutMs: 50,
+    logger: {
+      error(payload) {
+        logs.push(payload);
+      },
+    },
+    runProcess(): WorkerProcessResult {
+      return {
+        status: null,
+        signal: "SIGTERM",
+        stdout: "",
+        stderr: "worker timed out after waiting on extraction",
+      };
+    },
+  });
+
+  await assert.rejects(
+    () =>
+      client.extract({
+        request_id: "req_timeout",
+        source: {
+          type: "text",
+          content: "Sensitive document content that should not appear in logs",
+        },
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof KnowledgeBaseWorkerClientError);
+      assert.equal(error.code, "WORKER_TIMEOUT");
+      assert.equal(error.stage, "process");
+      assert.equal(error.message, "Worker process timed out");
+      return true;
+    },
+  );
+
+  assert.deepEqual(logs, [
+    {
+      event: "knowledge_base_worker_timeout",
+      requestId: "req_timeout",
+      timeoutMs: 50,
+      stderr: "worker timed out after waiting on extraction",
+    },
+  ]);
+});
+
+test("PythonKnowledgeBaseWorkerClient captures stderr when the worker process fails", async () => {
+  const logs: Array<Record<string, unknown>> = [];
+  const client = new PythonKnowledgeBaseWorkerClient({
+    logger: {
+      error(payload) {
+        logs.push(payload);
+      },
+    },
+    runProcess(): WorkerProcessResult {
+      return {
+        status: 1,
+        signal: null,
+        stdout: "",
+        stderr: "Traceback: worker process crashed",
+      };
+    },
+  });
+
+  await assert.rejects(
+    () =>
+      client.extract({
+        request_id: "req_failure",
+        source: {
+          type: "text",
+          content: "Sensitive document content that should not appear in logs",
+        },
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof KnowledgeBaseWorkerClientError);
+      assert.equal(error.code, "WORKER_PROCESS_ERROR");
+      assert.equal(error.stage, "process");
+      assert.equal(error.message, "Worker process failed");
+      return true;
+    },
+  );
+
+  assert.deepEqual(logs, [
+    {
+      event: "knowledge_base_worker_failure",
+      requestId: "req_failure",
+      status: 1,
+      stderr: "Traceback: worker process crashed",
+    },
+  ]);
+});

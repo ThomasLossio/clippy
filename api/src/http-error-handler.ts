@@ -54,5 +54,9 @@ function getKnowledgeBaseWorkerErrorStatusCode(
     return 422;
   }
 
+  if (error.code === "WORKER_TIMEOUT") {
+    return 504;
+  }
+
   return 502;
 }

@@ -125,3 +125,37 @@ test("POST /knowledge-base/extract maps worker extraction errors through the glo
     message: "Worker extraction failed",
   });
 });
+
+test("POST /knowledge-base/extract maps worker timeouts through the global handler", async () => {
+  const workerClient: KnowledgeBaseWorkerClient = {
+    async extract() {
+      throw new KnowledgeBaseWorkerClientError(
+        "Worker process timed out",
+        "WORKER_TIMEOUT",
+        "process",
+      );
+    },
+  };
+
+  const app = createApp({
+    userRepository: createRepository(),
+    knowledgeBaseWorkerClient: workerClient,
+  });
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/knowledge-base/extract",
+    payload: {
+      request_id: "req_timeout",
+      source: {
+        type: "text",
+        content: "Knowledge base content",
+      },
+    },
+  });
+
+  assert.equal(response.statusCode, 504);
+  assert.deepEqual(response.json(), {
+    message: "Worker process timed out",
+  });
+});
