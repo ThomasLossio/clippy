@@ -63,6 +63,9 @@ export async function listKnowledgeBaseExtractions(
   const fetchImpl = options.fetchImpl ?? fetch;
   const response = await fetchImpl(
     `${resolveApiBaseUrl(options.baseUrl)}/knowledge-base/extractions`,
+    {
+      cache: "no-store",
+    },
   );
   const payload = (await response.json()) as unknown;
 
@@ -80,6 +83,9 @@ export async function getKnowledgeBaseExtraction(
   const fetchImpl = options.fetchImpl ?? fetch;
   const response = await fetchImpl(
     `${resolveApiBaseUrl(options.baseUrl)}/knowledge-base/extractions/${requestId}`,
+    {
+      cache: "no-store",
+    },
   );
   const payload = (await response.json()) as unknown;
 

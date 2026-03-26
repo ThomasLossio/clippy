@@ -98,7 +98,9 @@ test("listKnowledgeBaseExtractions fetches persisted extraction summaries", asyn
   });
 
   assert.equal(capturedUrl, "http://localhost:3000/knowledge-base/extractions");
-  assert.deepEqual(capturedInit, undefined);
+  assert.deepEqual(capturedInit, {
+    cache: "no-store",
+  });
   assert.deepEqual(result, [
     {
       requestId: "req_1",
@@ -143,7 +145,9 @@ test("getKnowledgeBaseExtraction fetches persisted extraction details by request
   });
 
   assert.equal(capturedUrl, "http://localhost:3000/knowledge-base/extractions/req_1");
-  assert.deepEqual(capturedInit, undefined);
+  assert.deepEqual(capturedInit, {
+    cache: "no-store",
+  });
   assert.deepEqual(result, {
     requestId: "req_1",
     sourceContent: "Detailed source",
