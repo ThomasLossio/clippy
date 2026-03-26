@@ -139,8 +139,13 @@ textarea {
 }
 
 .preview-panel,
-.result-panel {
+.result-panel,
+.history-panel {
   padding: 22px;
+}
+
+.history-panel {
+  grid-column: 1 / -1;
 }
 
 .result-header h2 {
@@ -227,8 +232,64 @@ textarea {
   font-size: 0.92rem;
 }
 
+.history-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.history-list {
+  display: grid;
+  gap: 10px;
+}
+
+.history-item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid rgba(72, 52, 33, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-item:hover {
+  border-color: rgba(181, 93, 45, 0.28);
+}
+
+.history-item.is-selected {
+  border-color: rgba(181, 93, 45, 0.4);
+  background: rgba(239, 226, 210, 0.78);
+}
+
+.history-item-title {
+  font-weight: 700;
+}
+
+.history-item-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.history-detail {
+  min-height: 100%;
+  padding: 2px 0;
+}
+
+.result-source {
+  white-space: pre-wrap;
+}
+
 @media (max-width: 920px) {
   .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .history-layout {
     grid-template-columns: 1fr;
   }
 

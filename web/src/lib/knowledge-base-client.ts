@@ -8,6 +8,16 @@ export type KnowledgeBaseExtractionResult = {
   };
 };
 
+export type PersistedKnowledgeBaseExtraction = {
+  requestId: string;
+  sourceContent: string;
+  status: "SUCCEEDED" | "FAILED";
+  title: string | null;
+  summary: string | null;
+  tags: string[];
+  createdAt: string;
+};
+
 type ExtractKnowledgeBaseInput = {
   content: string;
   requestId: string;
@@ -45,6 +55,39 @@ export async function extractKnowledgeBase(
   }
 
   return payload as KnowledgeBaseExtractionResult;
+}
+
+export async function listKnowledgeBaseExtractions(
+  options: ExtractKnowledgeBaseOptions = {},
+): Promise<PersistedKnowledgeBaseExtraction[]> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const response = await fetchImpl(
+    `${resolveApiBaseUrl(options.baseUrl)}/knowledge-base/extractions`,
+  );
+  const payload = (await response.json()) as unknown;
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload));
+  }
+
+  return payload as PersistedKnowledgeBaseExtraction[];
+}
+
+export async function getKnowledgeBaseExtraction(
+  requestId: string,
+  options: ExtractKnowledgeBaseOptions = {},
+): Promise<PersistedKnowledgeBaseExtraction> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const response = await fetchImpl(
+    `${resolveApiBaseUrl(options.baseUrl)}/knowledge-base/extractions/${requestId}`,
+  );
+  const payload = (await response.json()) as unknown;
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload));
+  }
+
+  return payload as PersistedKnowledgeBaseExtraction;
 }
 
 function resolveApiBaseUrl(baseUrl?: string): string {
