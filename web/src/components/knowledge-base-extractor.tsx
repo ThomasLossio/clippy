@@ -14,6 +14,12 @@ import {
   createExtractionAttemptKey,
   findExtractionAttemptByKey,
 } from "../lib/knowledge-base-history";
+import {
+  getExtractionFeedback,
+  getHistoryFeedback,
+  getReprocessFeedback,
+  type ActionFeedback,
+} from "../lib/knowledge-base-feedback";
 import { MarkdownPreview } from "./markdown-preview";
 
 const initialMarkdown = `# Sample Knowledge Base Entry
@@ -25,14 +31,15 @@ Tags: example, draft`;
 export function KnowledgeBaseExtractor() {
   const [content, setContent] = useState(initialMarkdown);
   const [result, setResult] = useState<KnowledgeBaseExtractionResult | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [historyItems, setHistoryItems] = useState<PersistedKnowledgeBaseExtraction[]>([]);
   const [selectedAttemptKey, setSelectedAttemptKey] = useState<string | null>(null);
   const [expandedRequestIds, setExpandedRequestIds] = useState<string[]>([]);
-  const [historyErrorMessage, setHistoryErrorMessage] = useState<string | null>(null);
+  const [resultFeedback, setResultFeedback] = useState<ActionFeedback | null>(null);
+  const [historyFeedback, setHistoryFeedback] = useState<ActionFeedback | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
   const [isReprocessing, setIsReprocessing] = useState(false);
+  const isBusy = isSubmitting || isReprocessing;
   const historyGroups = buildExtractionHistoryGroups(historyItems);
   const selectedExtraction = selectedAttemptKey
     ? findExtractionAttemptByKey(historyItems, selectedAttemptKey)
@@ -44,8 +51,12 @@ export function KnowledgeBaseExtractor() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isBusy) {
+      return;
+    }
+
     setIsSubmitting(true);
-    setErrorMessage(null);
+    setResultFeedback(null);
 
     try {
       const extractionResult = await extractKnowledgeBase({
@@ -55,9 +66,10 @@ export function KnowledgeBaseExtractor() {
 
       setResult(extractionResult);
       await loadHistory({ selectedRequestId: extractionResult.request_id });
+      setResultFeedback(getExtractionFeedback("success"));
     } catch (error) {
       setResult(null);
-      setErrorMessage(error instanceof Error ? error.message : "Knowledge-base extraction failed");
+      setResultFeedback(getExtractionFeedback("error"));
     } finally {
       setIsSubmitting(false);
     }
@@ -68,7 +80,7 @@ export function KnowledgeBaseExtractor() {
     selectedAttemptKey?: string;
   } = {}) {
     setIsHistoryLoading(true);
-    setHistoryErrorMessage(null);
+    setHistoryFeedback(null);
 
     try {
       const extractions = await listKnowledgeBaseExtractions();
@@ -77,9 +89,7 @@ export function KnowledgeBaseExtractor() {
     } catch (error) {
       setHistoryItems([]);
       setSelectedAttemptKey(null);
-      setHistoryErrorMessage(
-        error instanceof Error ? error.message : "Failed to load persisted extractions",
-      );
+      setHistoryFeedback(getHistoryFeedback());
     } finally {
       setIsHistoryLoading(false);
     }
@@ -108,21 +118,21 @@ export function KnowledgeBaseExtractor() {
   }
 
   async function handleReprocess() {
-    if (!selectedExtraction) {
+    if (!selectedExtraction || isBusy) {
       return;
     }
 
     setIsReprocessing(true);
-    setHistoryErrorMessage(null);
+    setHistoryFeedback(null);
+    setResultFeedback(null);
 
     try {
       const reprocessedResult = await reprocessKnowledgeBaseExtraction(selectedExtraction.requestId);
       setResult(reprocessedResult);
       await loadHistory({ selectedRequestId: selectedExtraction.requestId });
+      setHistoryFeedback(getReprocessFeedback("success"));
     } catch (error) {
-      setHistoryErrorMessage(
-        error instanceof Error ? error.message : "Failed to reprocess extraction",
-      );
+      setHistoryFeedback(getReprocessFeedback("error"));
     } finally {
       setIsReprocessing(false);
     }
@@ -150,8 +160,10 @@ export function KnowledgeBaseExtractor() {
             value={content}
             onChange={(event) => setContent(event.target.value)}
             rows={18}
+            disabled={isBusy}
           />
-          <button className="submit-button" type="submit" disabled={isSubmitting}>
+          <button className="submit-button" type="submit" disabled={isBusy}>
+            {isSubmitting ? <span className="button-spinner" aria-hidden="true" /> : null}
             {isSubmitting ? "Extracting..." : "Extract"}
           </button>
         </form>
@@ -163,7 +175,9 @@ export function KnowledgeBaseExtractor() {
             <h2>Result</h2>
           </div>
 
-          {errorMessage ? <p className="error-message">{errorMessage}</p> : null}
+          {resultFeedback ? (
+            <p className={`feedback-message is-${resultFeedback.tone}`}>{resultFeedback.message}</p>
+          ) : null}
 
           {result ? (
             <div className="result-content">
@@ -196,7 +210,9 @@ export function KnowledgeBaseExtractor() {
             <h2>Previous Extractions</h2>
           </div>
 
-          {historyErrorMessage ? <p className="error-message">{historyErrorMessage}</p> : null}
+          {historyFeedback ? (
+            <p className={`feedback-message is-${historyFeedback.tone}`}>{historyFeedback.message}</p>
+          ) : null}
 
           {isHistoryLoading ? <p className="empty-state">Loading extractions...</p> : null}
 
@@ -304,8 +320,9 @@ export function KnowledgeBaseExtractor() {
                         className="submit-button"
                         type="button"
                         onClick={() => void handleReprocess()}
-                        disabled={isReprocessing}
+                        disabled={isBusy}
                       >
+                        {isReprocessing ? <span className="button-spinner" aria-hidden="true" /> : null}
                         {isReprocessing ? "Reprocessing..." : "Reprocess"}
                       </button>
                     </div>

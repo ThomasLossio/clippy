@@ -118,6 +118,9 @@ textarea {
 }
 
 .submit-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   align-self: flex-start;
   margin-top: 16px;
   padding: 12px 18px;
@@ -136,6 +139,15 @@ textarea {
 .submit-button:disabled {
   opacity: 0.7;
   cursor: wait;
+}
+
+.button-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 248, 241, 0.35);
+  border-top-color: #fff8f1;
+  border-radius: 999px;
+  animation: spin 700ms linear infinite;
 }
 
 .preview-panel,
@@ -200,7 +212,7 @@ textarea {
 
 .result-value,
 .empty-state,
-.error-message {
+.feedback-message {
   margin: 0;
   line-height: 1.6;
 }
@@ -210,9 +222,20 @@ textarea {
   color: var(--muted);
 }
 
-.error-message {
+.feedback-message {
   margin-top: 18px;
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+.feedback-message.is-error {
+  background: rgba(161, 39, 39, 0.08);
   color: var(--error);
+}
+
+.feedback-message.is-success {
+  background: rgba(72, 137, 88, 0.1);
+  color: #305f3a;
 }
 
 .tag-list {
@@ -327,6 +350,12 @@ textarea {
 
 .result-source {
   white-space: pre-wrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 920px) {
