@@ -1,0 +1,5 @@
+Governanca de APIs
+
+APIs confiaveis exigem governanca, padronizacao e catalogos atualizados.
+
+Boas praticas reduzem retrabalho e melhoram a reutilizacao entre equipes.

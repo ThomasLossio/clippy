@@ -1,0 +1,5 @@
+Arquitetura de plataforma
+
+Sistemas distribuidos dependem de service discovery, balanceamento de carga e observabilidade para manter a operacao previsivel.
+
+Esses componentes reduzem falhas e facilitam a evolucao da plataforma.

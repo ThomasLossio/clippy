@@ -247,8 +247,88 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                 "tags": [
                     "versionamento-contratos",
                     "compatibilidade-retroativa",
-                    "integracao-previsivel",
+                    "documentacao",
                 ],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_avoids_adjective_based_compound_tags(self) -> None:
+        normalized_text = (
+            "Versionamento de APIs\n\n"
+            "Uma abordagem cuidadosa para versionamento de APIs exige contratos estaveis, "
+            "documentacao consistente e monitoramento confiavel.\n\n"
+            "Equipes tambem precisam revisar mudancas de contrato para manter integracoes previsiveis."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Versionamento de APIs",
+                "summary": (
+                    "Uma abordagem cuidadosa para versionamento de APIs exige contratos "
+                    "estaveis, documentacao consistente e monitoramento confiavel. "
+                    "Equipes tambem precisam revisar mudancas de contrato para manter "
+                    "integracoes previsiveis."
+                ),
+                "tags": [
+                    "versionamento-apis",
+                    "mudancas-contrato",
+                    "contratos",
+                ],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_keeps_valid_noun_based_compound_tags(self) -> None:
+        normalized_text = (
+            "Arquitetura de plataforma\n\n"
+            "Sistemas distribuidos dependem de service discovery, balanceamento de carga "
+            "e observabilidade para manter a operacao previsivel.\n\n"
+            "Esses componentes reduzem falhas e facilitam a evolucao da plataforma."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Arquitetura de plataforma",
+                "summary": (
+                    "Sistemas distribuidos dependem de service discovery, "
+                    "balanceamento de carga e observabilidade para manter a operacao "
+                    "previsivel. Esses componentes reduzem falhas e facilitam a "
+                    "evolucao da plataforma."
+                ),
+                "tags": [
+                    "sistemas-distribuidos",
+                    "balanceamento-carga",
+                    "observabilidade",
+                ],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_falls_back_to_single_word_tags_when_compounds_are_weak(
+        self,
+    ) -> None:
+        normalized_text = (
+            "Governanca de APIs\n\n"
+            "APIs confiaveis exigem governanca, padronizacao e catalogos atualizados.\n\n"
+            "Boas praticas reduzem retrabalho e melhoram a reutilizacao entre equipes."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Governanca de APIs",
+                "summary": (
+                    "APIs confiaveis exigem governanca, padronizacao e catalogos "
+                    "atualizados. Boas praticas reduzem retrabalho e melhoram a "
+                    "reutilizacao entre equipes."
+                ),
+                "tags": ["governanca", "padronizacao", "catalogos"],
             },
         )
 
@@ -504,6 +584,39 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     ) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_bad_tags_filtering.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_bad_tags_filtering.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_filters_adjective_based_compounds_in_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_adjective_compounds.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_adjective_compounds.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_keeps_valid_compound_tags_in_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_valid_compound_tags.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_valid_compound_tags.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_single_word_tags_when_compounds_are_weak(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_single_word_tags.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_single_word_tags.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)

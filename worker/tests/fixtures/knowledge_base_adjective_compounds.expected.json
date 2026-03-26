@@ -1,0 +1,9 @@
+{
+  "title": "Versionamento de APIs",
+  "summary": "Uma abordagem cuidadosa para versionamento de APIs exige contratos estaveis, documentacao consistente e monitoramento confiavel. Equipes tambem precisam revisar mudancas de contrato para manter integracoes previsiveis.",
+  "tags": [
+    "versionamento-apis",
+    "mudancas-contrato",
+    "contratos"
+  ]
+}

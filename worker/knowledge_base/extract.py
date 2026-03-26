@@ -468,6 +468,9 @@ def should_skip_tag_candidate(
     candidate_score, candidate_token_count, _, _ = candidates[candidate]
 
     if candidate_token_count == 1:
+        if is_generic_single_word_tag(candidate):
+            return True
+
         for selected_tag in selected_tags:
             if candidate in selected_tag.split("-"):
                 return True
@@ -482,6 +485,10 @@ def should_skip_tag_candidate(
                 return True
 
     return False
+
+
+def is_generic_single_word_tag(candidate: str) -> bool:
+    return candidate in {"api", "apis", "service", "services"}
 
 
 def build_tag_word_items(text: str) -> list[dict[str, str]]:
@@ -539,6 +546,16 @@ def is_meaningful_tag_token(token: str) -> bool:
         "architecture",
         "arquitetura",
         "access",
+        "abordagem",
+        "abordagens",
+        "atualizada",
+        "atualizadas",
+        "atualizado",
+        "atualizados",
+        "boa",
+        "boas",
+        "bom",
+        "bons",
         "changes",
         "body",
         "brief",
@@ -546,11 +563,25 @@ def is_meaningful_tag_token(token: str) -> bool:
         "clarifies",
         "clear",
         "como",
+        "componentes",
+        "confiavel",
+        "confiaveis",
+        "consumidor",
+        "consumidores",
         "continuous",
         "collect",
+        "consistente",
+        "consistentes",
         "current",
         "capacity",
         "consistent",
+        "cuidadosa",
+        "cuidadosas",
+        "cuidadoso",
+        "cuidadosos",
+        "depende",
+        "dependem",
+        "depender",
         "discovery",
         "depende",
         "different",
@@ -562,6 +593,7 @@ def is_meaningful_tag_token(token: str) -> bool:
         "entre",
         "equipes",
         "engineers",
+        "esses",
         "estaveis",
         "existente",
         "existentes",
@@ -596,15 +628,22 @@ def is_meaningful_tag_token(token: str) -> bool:
         "precisa",
         "precisam",
         "precisar",
+        "previsivel",
+        "previsiveis",
+        "pratica",
+        "praticas",
         "practices",
         "producao",
         "production",
         "project",
         "provide",
+        "plataforma",
+        "plataformas",
         "questions",
         "quick",
         "regular",
         "recurring",
+        "reduzem",
         "reduce",
         "reduces",
         "reduzir",
@@ -613,11 +652,15 @@ def is_meaningful_tag_token(token: str) -> bool:
         "revisar",
         "short",
         "scattered",
+        "esquema",
+        "esquemas",
         "shared",
         "should",
         "suporta",
         "suportam",
         "suportar",
+        "sustentavel",
+        "sustentaveis",
         "systems",
         "sustentar",
         "tasks",
@@ -631,6 +674,9 @@ def is_meaningful_tag_token(token: str) -> bool:
         "trust",
         "updates",
         "when",
+        "melhora",
+        "melhoram",
+        "melhorar",
         "quebra",
         "quebram",
         "quebrar",
@@ -662,6 +708,9 @@ def is_probable_verb_tag_token(token: str) -> bool:
         "evolui",
         "evoluem",
         "evoluir",
+        "facilita",
+        "facilitam",
+        "facilitar",
         "executa",
         "executam",
         "executar",
@@ -670,6 +719,9 @@ def is_probable_verb_tag_token(token: str) -> bool:
         "mapeia",
         "mapeiam",
         "mapear",
+        "melhora",
+        "melhoram",
+        "melhorar",
         "migra",
         "migram",
         "migrar",
@@ -679,6 +731,7 @@ def is_probable_verb_tag_token(token: str) -> bool:
         "quebra",
         "quebram",
         "quebrar",
+        "reduzem",
         "revisa",
         "revisam",
         "revisar",
