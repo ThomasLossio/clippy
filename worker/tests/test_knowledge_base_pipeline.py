@@ -68,9 +68,7 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                 "summary": (
                     "Equipes de tecnologia frequentemente acumulam conhecimento em "
                     "diferentes ferramentas e formatos, o que dificulta a reutilizacao "
-                    "de informacoes.\n\nUma abordagem eficiente e estruturar conteudos em "
-                    "formato padronizado, com titulos claros, resumos objetivos e tags "
-                    "relevantes."
+                    "de informacoes."
                 ),
                 "tags": ["conhecimento", "documentacao", "produtividade"],
             },
@@ -90,10 +88,59 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             {
                 "title": "Deterministic extraction for team knowledge",
                 "summary": (
-                    "Teams need a consistent way to organize operational knowledge.\n\n"
+                    "Teams need a consistent way to organize operational knowledge. "
                     "Structured templates improve reuse and review quality."
                 ),
                 "tags": ["deterministic", "extraction", "team"],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_supports_markdown_heading_titles(self) -> None:
+        normalized_text = (
+            "# Platform onboarding guide\n\n"
+            "This guide explains how new engineers access shared systems and document "
+            "recurring operational tasks.\n\n"
+            "It also clarifies review expectations for production changes."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Platform onboarding guide",
+                "summary": (
+                    "This guide explains how new engineers access shared systems and "
+                    "document recurring operational tasks. It also clarifies review "
+                    "expectations for production changes."
+                ),
+                "tags": ["guide", "onboarding", "platform"],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_derives_title_and_limited_summary_from_body_text(
+        self,
+    ) -> None:
+        normalized_text = (
+            "Distributed teams often lose important operational context when project notes "
+            "are scattered across chat threads and personal documents. A shared "
+            "knowledge-base entry makes onboarding easier and reduces repeated questions. "
+            "Teams should review entries regularly to keep instructions current.\n\n"
+            "Consistent ownership helps teams trust the documentation."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Distributed teams often lose important operational context",
+                "summary": (
+                    "Distributed teams often lose important operational context when "
+                    "project notes are scattered across chat threads and personal "
+                    "documents."
+                ),
+                "tags": ["distributed", "operational", "context"],
             },
         )
 
@@ -137,6 +184,17 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     ) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_without_tags.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_without_tags.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_derived_title_and_summary_for_unstructured_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_unstructured.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_unstructured.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)

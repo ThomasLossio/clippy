@@ -1,0 +1,3 @@
+Distributed teams often lose important operational context when project notes are scattered across chat threads and personal documents. A shared knowledge-base entry makes onboarding easier and reduces repeated questions. Teams should review entries regularly to keep instructions current.
+
+Consistent ownership helps teams trust the documentation.
