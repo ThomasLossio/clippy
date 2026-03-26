@@ -1,5 +1,14 @@
 # Clippy
 
+## About
+
+This project is part of my journey to learn how to build real systems using AI tools (like Codex and agents).
+
+Instead of isolated examples, the goal is to design and evolve a complete system with real constraints:
+API, worker, frontend, persistence, and integration.
+
+Everything here is intentionally built step by step, focusing on clarity, structure, and continuous evolution.
+
 Clippy is a monorepo learning project for building a real AI-assisted system end to end. The goal is practical experimentation: using Codex and other agents, test-driven development, explicit contracts, and small iterative changes to ship something concrete instead of only discussing architecture in theory.
 
 The current system extracts structured knowledge-base entries from raw text, persists the results, and exposes them through an API and a small web UI.
@@ -50,17 +59,17 @@ Flow summary:
 
 - Extract structured data from text
 - Persist extraction results in PostgreSQL
-- Reprocess a previous extraction by `requestId`
+- Reprocess a previous extraction by `request_id`
 - List and filter persisted extractions
 - Generate OpenAPI documentation
 - Trace requests and log meaningful events with `x-request-id`
 
 ## Tech Stack
 
-- Backend: Node.js, TypeScript, Fastify, Prisma, PostgreSQL
-- Worker: Python
-- Frontend: Next.js, React
-- Local infrastructure: Docker Compose for PostgreSQL
+- **Backend:** Node.js, TypeScript, Fastify, Prisma, PostgreSQL  
+- **Worker:** Python  
+- **Frontend:** Next.js, React  
+- **Infrastructure:** Docker Compose
 
 ## Getting Started
 
@@ -156,7 +165,8 @@ Key endpoints:
 OpenAPI JSON is available at:
 
 ```text
-GET /documentation/json
+OpenAPI spec:
+- http://localhost:3000/documentation/json
 ```
 
 ## Development Approach
