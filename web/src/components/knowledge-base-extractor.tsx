@@ -55,22 +55,23 @@ export function KnowledgeBaseExtractor() {
       return;
     }
 
+    const requestId = createRequestId();
     setIsSubmitting(true);
     setResultFeedback(null);
 
     try {
       const extractionResult = await extractKnowledgeBase({
         content,
-        requestId: createRequestId(),
+        requestId,
       });
 
       setResult(extractionResult);
-      await loadHistory({ selectedRequestId: extractionResult.request_id });
       setResultFeedback(getExtractionFeedback("success"));
     } catch (error) {
       setResult(null);
       setResultFeedback(getExtractionFeedback("error"));
     } finally {
+      await loadHistory({ selectedRequestId: requestId });
       setIsSubmitting(false);
     }
   }
@@ -122,18 +123,19 @@ export function KnowledgeBaseExtractor() {
       return;
     }
 
+    const requestId = selectedExtraction.requestId;
     setIsReprocessing(true);
     setHistoryFeedback(null);
     setResultFeedback(null);
 
     try {
-      const reprocessedResult = await reprocessKnowledgeBaseExtraction(selectedExtraction.requestId);
+      const reprocessedResult = await reprocessKnowledgeBaseExtraction(requestId);
       setResult(reprocessedResult);
-      await loadHistory({ selectedRequestId: selectedExtraction.requestId });
       setHistoryFeedback(getReprocessFeedback("success"));
     } catch (error) {
       setHistoryFeedback(getReprocessFeedback("error"));
     } finally {
+      await loadHistory({ selectedRequestId: requestId });
       setIsReprocessing(false);
     }
   }
