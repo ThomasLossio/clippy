@@ -1,77 +1,40 @@
 # Clippy
 
-## About
+## Project Description
 
-This project is part of my journey to learn how to build real systems using AI tools (like Codex and agents).
+Clippy is a learning project focused on building a real end-to-end system with AI in mind. The goal is not to prototype isolated prompts, but to practice system design, contracts, persistence, UI, and iterative delivery inside a working monorepo.
 
-Instead of isolated examples, the goal is to design and evolve a complete system with real constraints:
-API, worker, frontend, persistence, and integration.
+The current implementation is deterministic. It does not use an LLM yet. Extraction is handled by a Python pipeline that applies explicit rules to produce structured results.
 
-Everything here is intentionally built step by step, focusing on clarity, structure, and continuous evolution.
+## What It Does
 
-Clippy is a monorepo learning project for building a real AI-assisted system end to end. The goal is practical experimentation: using Codex and other agents, test-driven development, explicit contracts, and small iterative changes to ship something concrete instead of only discussing architecture in theory.
+Clippy takes raw text or markdown and extracts a structured knowledge-base entry with a title, summary, and tags. The API validates the request, calls the worker, and persists each attempt in PostgreSQL.
 
-The current system extracts structured knowledge-base entries from raw text, persists the results, and exposes them through an API and a small web UI.
+The web UI lets you submit content, see loading and error feedback, inspect extraction results, browse extraction history, and reprocess previous requests from stored source content.
 
-## Purpose
+## Architecture
 
-This repository is used to learn by building:
+- `api/`: Fastify + TypeScript + Prisma. Owns HTTP routes, business logic, persistence, and request validation.
+- `worker/`: Python deterministic extraction pipeline. Loads, normalizes, extracts, validates, and returns structured output.
+- `web/`: Next.js frontend that consumes the API and presents extraction results and history.
 
-- a real backend with persistence and API contracts
-- an isolated Python worker for deterministic extraction
-- a frontend that consumes the API like a normal product client
-- a development workflow centered on TDD, small commits, and agent-assisted implementation
+Communication between apps is contract-based. The worker and frontend interact with the API through explicit request and response shapes rather than shared internal logic.
 
-The emphasis is experimentation with working software. Ideas are validated through code, tests, and real integration points.
+## Current State
 
-## Monorepo Structure
+- Working monorepo with API, worker, frontend, and PostgreSQL persistence
+- Deterministic extraction pipeline with improved summary and tag extraction logic
+- Extraction history with grouped attempts and reprocessing support
+- UI feedback for loading, success, and failure states
+- Test-driven development across the system, with contracts and behavior covered by automated tests
 
-```text
-clippy/
-+-- api/     Fastify API, Prisma models, PostgreSQL persistence
-+-- worker/  Python extraction pipeline
-+-- web/     Next.js frontend
-`-- docker-compose.yml  Local PostgreSQL
-```
+## Next Steps
 
-### Responsibilities
+- Introduce hybrid AI capabilities on top of the deterministic baseline
+- Improve extraction quality, UX, and observability
+- Expand the system carefully while keeping boundaries explicit and testable
 
-- `api/`: owns HTTP transport, business logic, persistence, OpenAPI generation, request tracing, and logging
-- `worker/`: owns text loading, normalization, extraction, validation, and structured output generation
-- `web/`: owns the user interface and consumes the API only
-
-## System Flow
-
-```text
-User -> Web (Next.js) -> API (Fastify) -> Worker (Python pipeline)
-                                      -> PostgreSQL
-```
-
-Flow summary:
-
-1. The user submits text from the web UI or directly to the API.
-2. The API validates the request, assigns or propagates `request_id`, and calls the Python worker.
-3. The worker returns structured data: title, summary, and tags.
-4. The API persists the extraction result in PostgreSQL.
-5. The web and API can list, inspect, and reprocess previous extractions.
-
-## Current Features
-
-- Extract structured data from text
-- Persist extraction results in PostgreSQL
-- Reprocess a previous extraction by `request_id`
-- List and filter persisted extractions
-- Generate OpenAPI documentation
-- Trace requests and log meaningful events with `x-request-id`
-
-## Tech Stack
-
-- **Backend:** Node.js, TypeScript, Fastify, Prisma, PostgreSQL  
-- **Worker:** Python  
-- **Frontend:** Next.js, React  
-- **Infrastructure:** Docker Compose
-
-## Getting Started
+## How to Run
 
 ### 1. Start the database
 
@@ -152,46 +115,3 @@ Expected response shape:
   }
 }
 ```
-
-## API Overview
-
-Key endpoints:
-
-- `POST /knowledge-base/extract`: extract structured data from input text and persist the result
-- `GET /knowledge-base/extractions`: list persisted extractions with optional pagination and status filtering
-- `GET /knowledge-base/extractions/:requestId`: fetch the latest persisted extraction for a request
-- `POST /knowledge-base/extractions/:requestId/reprocess`: re-run extraction using the last stored source content
-
-OpenAPI JSON is available at:
-
-```text
-OpenAPI spec:
-- http://localhost:3000/documentation/json
-```
-
-## Development Approach
-
-This repository follows a practical, disciplined workflow:
-
-- TDD first: define or update tests before implementation
-- Small commits: keep changes focused and reviewable
-- `AGENTS.md` guided work: the human defines what and constraints; the agent defines how
-- Contract-first integration: boundaries between `api`, `worker`, and `web` use explicit request/response contracts
-
-## Monorepo Philosophy
-
-Boundaries are intentional:
-
-- The API does not contain worker logic
-- The worker is isolated and returns structured output only
-- The web consumes the API only and never calls worker code directly
-- Cross-app integration should happen through validated contracts, not implicit coupling
-
-This keeps the system easier to test, reason about, and evolve.
-
-## Future Improvements
-
-- Asynchronous processing for longer-running extraction jobs
-- Richer extraction schemas and validation rules
-- Better listing and browsing UX in the web app
-- AI-assisted enhancements beyond deterministic extraction
