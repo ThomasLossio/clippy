@@ -8,6 +8,7 @@ import {
   getKnowledgeBaseExtraction,
   listKnowledgeBaseExtractions,
   type PersistedKnowledgeBaseExtraction,
+  reprocessKnowledgeBaseExtraction,
 } from "../lib/knowledge-base-client";
 import { MarkdownPreview } from "./markdown-preview";
 
@@ -28,6 +29,7 @@ export function KnowledgeBaseExtractor() {
   const [historyErrorMessage, setHistoryErrorMessage] = useState<string | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [isReprocessing, setIsReprocessing] = useState(false);
 
   useEffect(() => {
     void loadHistory();
@@ -93,6 +95,27 @@ export function KnowledgeBaseExtractor() {
       );
     } finally {
       setIsDetailLoading(false);
+    }
+  }
+
+  async function handleReprocess() {
+    if (!selectedExtraction) {
+      return;
+    }
+
+    setIsReprocessing(true);
+    setHistoryErrorMessage(null);
+
+    try {
+      const reprocessedResult = await reprocessKnowledgeBaseExtraction(selectedExtraction.requestId);
+      setResult(reprocessedResult);
+      await loadHistory(selectedExtraction.requestId);
+    } catch (error) {
+      setHistoryErrorMessage(
+        error instanceof Error ? error.message : "Failed to reprocess extraction",
+      );
+    } finally {
+      setIsReprocessing(false);
     }
   }
 
@@ -183,7 +206,7 @@ export function KnowledgeBaseExtractor() {
                     >
                       <span className="history-item-title">{item.title ?? item.requestId}</span>
                       <span className="history-item-meta">
-                        {formatStatus(item.status)} · {formatTimestamp(item.createdAt)}
+                        {formatStatus(item.status)} | {formatTimestamp(item.createdAt)}
                       </span>
                     </button>
                   );
@@ -222,6 +245,16 @@ export function KnowledgeBaseExtractor() {
                           </span>
                         ))}
                       </div>
+                    </div>
+                    <div>
+                      <button
+                        className="submit-button"
+                        type="button"
+                        onClick={() => void handleReprocess()}
+                        disabled={isReprocessing}
+                      >
+                        {isReprocessing ? "Reprocessing..." : "Reprocess"}
+                      </button>
                     </div>
                   </div>
                 ) : null}

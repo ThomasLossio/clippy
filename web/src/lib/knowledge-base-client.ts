@@ -90,6 +90,26 @@ export async function getKnowledgeBaseExtraction(
   return payload as PersistedKnowledgeBaseExtraction;
 }
 
+export async function reprocessKnowledgeBaseExtraction(
+  requestId: string,
+  options: ExtractKnowledgeBaseOptions = {},
+): Promise<KnowledgeBaseExtractionResult> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const response = await fetchImpl(
+    `${resolveApiBaseUrl(options.baseUrl)}/knowledge-base/extractions/${requestId}/reprocess`,
+    {
+      method: "POST",
+    },
+  );
+  const payload = (await response.json()) as unknown;
+
+  if (!response.ok) {
+    throw new Error(getErrorMessage(payload));
+  }
+
+  return payload as KnowledgeBaseExtractionResult;
+}
+
 function resolveApiBaseUrl(baseUrl?: string): string {
   const resolvedBaseUrl = baseUrl ?? "";
 

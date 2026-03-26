@@ -5,6 +5,7 @@ import {
   extractKnowledgeBase,
   getKnowledgeBaseExtraction,
   listKnowledgeBaseExtractions,
+  reprocessKnowledgeBaseExtraction,
 } from "../src/lib/knowledge-base-client.js";
 
 test("extractKnowledgeBase posts markdown content using the API contract", async () => {
@@ -151,5 +152,52 @@ test("getKnowledgeBaseExtraction fetches persisted extraction details by request
     summary: "Detailed summary",
     tags: ["detail"],
     createdAt: "2026-03-25T12:00:00.000Z",
+  });
+});
+
+test("reprocessKnowledgeBaseExtraction posts to the reprocess endpoint", async () => {
+  let capturedUrl = "";
+  let capturedInit: RequestInit | undefined;
+
+  const result = await reprocessKnowledgeBaseExtraction("req_1", {
+    baseUrl: "http://localhost:3000",
+    fetchImpl: async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+
+      return new Response(
+        JSON.stringify({
+          request_id: "req_1",
+          status: "ok",
+          data: {
+            title: "Updated title",
+            summary: "Updated summary",
+            tags: ["updated"],
+          },
+        }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+          },
+        },
+      );
+    },
+  });
+
+  assert.equal(
+    capturedUrl,
+    "http://localhost:3000/knowledge-base/extractions/req_1/reprocess",
+  );
+  assert.ok(capturedInit);
+  assert.equal(capturedInit.method, "POST");
+  assert.deepEqual(result, {
+    request_id: "req_1",
+    status: "ok",
+    data: {
+      title: "Updated title",
+      summary: "Updated summary",
+      tags: ["updated"],
+    },
   });
 });
