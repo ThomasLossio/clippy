@@ -1,0 +1,5 @@
+Contratos de API sustentaveis
+
+APIs precisam evoluir sem quebrar consumidores existentes, o que exige versionamento de contratos e compatibilidade retroativa.
+
+Equipes tambem precisam revisar esquemas e documentacao para manter a integracao previsivel entre servicos.

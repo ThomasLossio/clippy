@@ -1,0 +1,9 @@
+{
+  "title": "Contratos de API sustentaveis",
+  "summary": "APIs precisam evoluir sem quebrar consumidores existentes, o que exige versionamento de contratos e compatibilidade retroativa.",
+  "tags": [
+    "versionamento-contratos",
+    "compatibilidade-retroativa",
+    "integracao-previsivel"
+  ]
+}

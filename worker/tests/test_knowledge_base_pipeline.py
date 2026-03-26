@@ -225,6 +225,33 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             },
         )
 
+    def test_extract_knowledge_base_entry_rejects_verb_heavy_and_unnatural_tags(self) -> None:
+        normalized_text = (
+            "Contratos de API sustentaveis\n\n"
+            "APIs precisam evoluir sem quebrar consumidores existentes, o que exige "
+            "versionamento de contratos e compatibilidade retroativa.\n\n"
+            "Equipes tambem precisam revisar esquemas e documentacao para manter a "
+            "integracao previsivel entre servicos."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Contratos de API sustentaveis",
+                "summary": (
+                    "APIs precisam evoluir sem quebrar consumidores existentes, o que "
+                    "exige versionamento de contratos e compatibilidade retroativa."
+                ),
+                "tags": [
+                    "versionamento-contratos",
+                    "compatibilidade-retroativa",
+                    "integracao-previsivel",
+                ],
+            },
+        )
+
     def test_extract_knowledge_base_entry_supports_markdown_heading_titles(self) -> None:
         normalized_text = (
             "# Platform onboarding guide\n\n"
@@ -466,6 +493,17 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     ) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_technical_tags.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_technical_tags.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_rejects_bad_compound_tags_in_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_bad_tags_filtering.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_bad_tags_filtering.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)
