@@ -244,17 +244,19 @@ textarea {
   gap: 10px;
 }
 
-.history-item {
+.history-group {
   display: grid;
-  gap: 4px;
-  width: 100%;
+  gap: 8px;
+}
+
+.history-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
   padding: 14px 16px;
   border: 1px solid rgba(72, 52, 33, 0.12);
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.72);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
 }
 
 .history-item:hover {
@@ -264,6 +266,49 @@ textarea {
 .history-item.is-selected {
   border-color: rgba(181, 93, 45, 0.4);
   background: rgba(239, 226, 210, 0.78);
+}
+
+.history-item-main,
+.history-attempt,
+.history-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-item-main {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  text-align: left;
+}
+
+.history-toggle {
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+
+.history-attempts {
+  display: grid;
+  gap: 8px;
+  padding-left: 16px;
+}
+
+.history-attempt {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(72, 52, 33, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.55);
+  text-align: left;
+}
+
+.history-attempt.is-selected {
+  border-color: rgba(181, 93, 45, 0.32);
+  background: rgba(239, 226, 210, 0.56);
 }
 
 .history-item-title {
@@ -291,6 +336,11 @@ textarea {
 
   .history-layout {
     grid-template-columns: 1fr;
+  }
+
+  .history-item {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .page-shell {

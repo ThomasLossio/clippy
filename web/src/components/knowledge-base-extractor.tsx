@@ -5,11 +5,15 @@ import { useEffect, useState } from "react";
 import {
   extractKnowledgeBase,
   type KnowledgeBaseExtractionResult,
-  getKnowledgeBaseExtraction,
   listKnowledgeBaseExtractions,
   type PersistedKnowledgeBaseExtraction,
   reprocessKnowledgeBaseExtraction,
 } from "../lib/knowledge-base-client";
+import {
+  buildExtractionHistoryGroups,
+  createExtractionAttemptKey,
+  findExtractionAttemptByKey,
+} from "../lib/knowledge-base-history";
 import { MarkdownPreview } from "./markdown-preview";
 
 const initialMarkdown = `# Sample Knowledge Base Entry
@@ -24,12 +28,15 @@ export function KnowledgeBaseExtractor() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [historyItems, setHistoryItems] = useState<PersistedKnowledgeBaseExtraction[]>([]);
-  const [selectedExtraction, setSelectedExtraction] =
-    useState<PersistedKnowledgeBaseExtraction | null>(null);
+  const [selectedAttemptKey, setSelectedAttemptKey] = useState<string | null>(null);
+  const [expandedRequestIds, setExpandedRequestIds] = useState<string[]>([]);
   const [historyErrorMessage, setHistoryErrorMessage] = useState<string | null>(null);
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
-  const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [isReprocessing, setIsReprocessing] = useState(false);
+  const historyGroups = buildExtractionHistoryGroups(historyItems);
+  const selectedExtraction = selectedAttemptKey
+    ? findExtractionAttemptByKey(historyItems, selectedAttemptKey)
+    : null;
 
   useEffect(() => {
     void loadHistory();
@@ -47,7 +54,7 @@ export function KnowledgeBaseExtractor() {
       });
 
       setResult(extractionResult);
-      await loadHistory(extractionResult.request_id);
+      await loadHistory({ selectedRequestId: extractionResult.request_id });
     } catch (error) {
       setResult(null);
       setErrorMessage(error instanceof Error ? error.message : "Knowledge-base extraction failed");
@@ -56,24 +63,20 @@ export function KnowledgeBaseExtractor() {
     }
   }
 
-  async function loadHistory(selectedRequestId?: string) {
+  async function loadHistory(options: {
+    selectedRequestId?: string;
+    selectedAttemptKey?: string;
+  } = {}) {
     setIsHistoryLoading(true);
     setHistoryErrorMessage(null);
 
     try {
       const extractions = await listKnowledgeBaseExtractions();
       setHistoryItems(extractions);
-
-      const nextSelectionRequestId = selectedRequestId ?? extractions[0]?.requestId;
-
-      if (nextSelectionRequestId) {
-        await loadExtractionDetail(nextSelectionRequestId);
-      } else {
-        setSelectedExtraction(null);
-      }
+      setSelectedAttemptKey(resolveSelectedAttemptKey(extractions, options));
     } catch (error) {
       setHistoryItems([]);
-      setSelectedExtraction(null);
+      setSelectedAttemptKey(null);
       setHistoryErrorMessage(
         error instanceof Error ? error.message : "Failed to load persisted extractions",
       );
@@ -82,20 +85,26 @@ export function KnowledgeBaseExtractor() {
     }
   }
 
-  async function loadExtractionDetail(requestId: string) {
-    setIsDetailLoading(true);
-    setHistoryErrorMessage(null);
+  function handleSelectGroup(requestId: string) {
+    const group = historyGroups.find((entry) => entry.requestId === requestId);
 
-    try {
-      const extraction = await getKnowledgeBaseExtraction(requestId);
-      setSelectedExtraction(extraction);
-    } catch (error) {
-      setHistoryErrorMessage(
-        error instanceof Error ? error.message : "Failed to load extraction details",
-      );
-    } finally {
-      setIsDetailLoading(false);
+    if (!group) {
+      return;
     }
+
+    setSelectedAttemptKey(createExtractionAttemptKey(group.latestAttempt));
+  }
+
+  function handleSelectAttempt(attempt: PersistedKnowledgeBaseExtraction) {
+    setSelectedAttemptKey(createExtractionAttemptKey(attempt));
+  }
+
+  function toggleGroup(requestId: string) {
+    setExpandedRequestIds((currentItems) =>
+      currentItems.includes(requestId)
+        ? currentItems.filter((item) => item !== requestId)
+        : [...currentItems, requestId],
+    );
   }
 
   async function handleReprocess() {
@@ -109,7 +118,7 @@ export function KnowledgeBaseExtractor() {
     try {
       const reprocessedResult = await reprocessKnowledgeBaseExtraction(selectedExtraction.requestId);
       setResult(reprocessedResult);
-      await loadHistory(selectedExtraction.requestId);
+      await loadHistory({ selectedRequestId: selectedExtraction.requestId });
     } catch (error) {
       setHistoryErrorMessage(
         error instanceof Error ? error.message : "Failed to reprocess extraction",
@@ -191,32 +200,76 @@ export function KnowledgeBaseExtractor() {
 
           {isHistoryLoading ? <p className="empty-state">Loading extractions...</p> : null}
 
-          {!isHistoryLoading && historyItems.length > 0 ? (
+          {!isHistoryLoading && historyGroups.length > 0 ? (
             <div className="history-layout">
-              <div className="history-list" role="list" aria-label="Previous extractions">
-                {historyItems.map((item) => {
-                  const isSelected = selectedExtraction?.requestId === item.requestId;
+              <div className="history-list" aria-label="Previous extractions">
+                {historyGroups.map((group) => {
+                  const latestAttemptKey = createExtractionAttemptKey(group.latestAttempt);
+                  const isGroupExpanded = expandedRequestIds.includes(group.requestId);
+                  const isGroupSelected = group.attempts.some(
+                    (attempt) => createExtractionAttemptKey(attempt) === selectedAttemptKey,
+                  );
 
                   return (
-                    <button
-                      key={`${item.requestId}:${item.createdAt}`}
-                      className={`history-item${isSelected ? " is-selected" : ""}`}
-                      type="button"
-                      onClick={() => void loadExtractionDetail(item.requestId)}
-                    >
-                      <span className="history-item-title">{item.title ?? item.requestId}</span>
-                      <span className="history-item-meta">
-                        {formatStatus(item.status)} | {formatTimestamp(item.createdAt)}
-                      </span>
-                    </button>
+                    <section className="history-group" key={group.requestId}>
+                      <div className={`history-item${isGroupSelected ? " is-selected" : ""}`}>
+                        <button
+                          className="history-item-main"
+                          type="button"
+                          onClick={() => handleSelectGroup(group.requestId)}
+                        >
+                          <span className="history-item-title">
+                            {group.latestAttempt.title ?? group.requestId}
+                          </span>
+                          <span className="history-item-meta">
+                            {formatStatus(group.latestAttempt.status)} |{" "}
+                            {formatTimestamp(group.latestAttempt.createdAt)}
+                          </span>
+                        </button>
+
+                        <button
+                          className="history-toggle"
+                          type="button"
+                          onClick={() => toggleGroup(group.requestId)}
+                        >
+                          {isGroupExpanded
+                            ? `Hide attempts (${group.attempts.length})`
+                            : `Show attempts (${group.attempts.length})`}
+                        </button>
+                      </div>
+
+                      {isGroupExpanded ? (
+                        <div className="history-attempts">
+                          {group.attempts.map((attempt) => {
+                            const attemptKey = createExtractionAttemptKey(attempt);
+                            const isAttemptSelected = attemptKey === selectedAttemptKey;
+
+                            return (
+                              <button
+                                key={attemptKey}
+                                className={`history-attempt${isAttemptSelected ? " is-selected" : ""}`}
+                                type="button"
+                                onClick={() => handleSelectAttempt(attempt)}
+                              >
+                                <span className="history-item-title">
+                                  {attempt.title ?? attempt.requestId}
+                                </span>
+                                <span className="history-item-meta">
+                                  {formatStatus(attempt.status)} |{" "}
+                                  {formatTimestamp(attempt.createdAt)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </section>
                   );
                 })}
               </div>
 
               <section className="history-detail">
-                {isDetailLoading ? <p className="empty-state">Loading details...</p> : null}
-
-                {!isDetailLoading && selectedExtraction ? (
+                {selectedExtraction ? (
                   <div className="result-content">
                     <div>
                       <p className="result-label">Title</p>
@@ -258,11 +311,15 @@ export function KnowledgeBaseExtractor() {
                     </div>
                   </div>
                 ) : null}
+
+                {!selectedExtraction ? (
+                  <p className="empty-state">Select a group or attempt to inspect its details.</p>
+                ) : null}
               </section>
             </div>
           ) : null}
 
-          {!isHistoryLoading && historyItems.length === 0 ? (
+          {!isHistoryLoading && historyGroups.length === 0 ? (
             <p className="empty-state">No persisted extractions yet.</p>
           ) : null}
         </section>
@@ -287,4 +344,32 @@ function formatTimestamp(value: string): string {
   const date = new Date(value);
 
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function resolveSelectedAttemptKey(
+  items: PersistedKnowledgeBaseExtraction[],
+  options: {
+    selectedRequestId?: string;
+    selectedAttemptKey?: string;
+  },
+): string | null {
+  if (options.selectedAttemptKey) {
+    const matchedAttempt = findExtractionAttemptByKey(items, options.selectedAttemptKey);
+
+    if (matchedAttempt) {
+      return createExtractionAttemptKey(matchedAttempt);
+    }
+  }
+
+  const groups = buildExtractionHistoryGroups(items);
+
+  if (options.selectedRequestId) {
+    const matchedGroup = groups.find((group) => group.requestId === options.selectedRequestId);
+
+    if (matchedGroup) {
+      return createExtractionAttemptKey(matchedGroup.latestAttempt);
+    }
+  }
+
+  return groups[0] ? createExtractionAttemptKey(groups[0].latestAttempt) : null;
 }
