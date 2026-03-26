@@ -2,8 +2,8 @@
   "title": "Distributed teams often lose important operational context",
   "summary": "Distributed teams often lose important operational context when project notes are scattered across chat threads and personal documents.",
   "tags": [
+    "operational-context",
     "distributed",
-    "operational",
-    "context"
+    "operational"
   ]
 }

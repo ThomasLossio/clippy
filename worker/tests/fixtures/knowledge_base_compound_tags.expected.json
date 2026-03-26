@@ -1,0 +1,9 @@
+{
+  "title": "Sistemas distribuídos em produção",
+  "summary": "Sistemas distribuídos exigem observabilidade, balanceamento de carga e alta disponibilidade para reduzir falhas em produção.",
+  "tags": [
+    "sistemas-distribuidos",
+    "balanceamento-carga",
+    "alta-disponibilidade"
+  ]
+}

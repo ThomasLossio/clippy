@@ -74,6 +74,28 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             },
         )
 
+    def test_extract_knowledge_base_entry_normalizes_explicit_tags(self) -> None:
+        normalized_text = (
+            "Arquitetura resiliente\n\n"
+            "Sistemas distribuídos exigem monitoramento e operação previsível.\n\n"
+            "Tags: Sistemas Distribuídos, Alta Disponibilidade, Observabilidade"
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Arquitetura resiliente",
+                "summary": "Sistemas distribuídos exigem monitoramento e operação previsível.",
+                "tags": [
+                    "sistemas-distribuidos",
+                    "alta-disponibilidade",
+                    "observabilidade",
+                ],
+            },
+        )
+
     def test_extract_knowledge_base_entry_derives_tags_when_tags_line_is_missing(self) -> None:
         normalized_text = (
             "Deterministic extraction for team knowledge\n\n"
@@ -92,6 +114,35 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                     "Structured templates improve reuse and review quality."
                 ),
                 "tags": ["deterministic", "extraction", "team"],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_prefers_compound_tags_when_tags_are_missing(
+        self,
+    ) -> None:
+        normalized_text = (
+            "Sistemas distribuídos em produção\n\n"
+            "Sistemas distribuídos exigem observabilidade, balanceamento de carga e alta "
+            "disponibilidade para reduzir falhas em produção.\n\n"
+            "Uma arquitetura madura também depende de resposta a incidentes e revisão "
+            "contínua de capacidade."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Sistemas distribuídos em produção",
+                "summary": (
+                    "Sistemas distribuídos exigem observabilidade, balanceamento de carga "
+                    "e alta disponibilidade para reduzir falhas em produção."
+                ),
+                "tags": [
+                    "sistemas-distribuidos",
+                    "balanceamento-carga",
+                    "alta-disponibilidade",
+                ],
             },
         )
 
@@ -114,7 +165,7 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                     "document recurring operational tasks. It also clarifies review "
                     "expectations for production changes."
                 ),
-                "tags": ["guide", "onboarding", "platform"],
+                "tags": ["guide", "platform", "onboarding"],
             },
         )
 
@@ -140,7 +191,7 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                     "project notes are scattered across chat threads and personal "
                     "documents."
                 ),
-                "tags": ["distributed", "operational", "context"],
+                "tags": ["operational-context", "distributed", "operational"],
             },
         )
 
@@ -195,6 +246,17 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     ) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_unstructured.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_unstructured.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_compound_tags_for_realistic_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_compound_tags.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_compound_tags.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)

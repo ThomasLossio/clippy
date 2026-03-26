@@ -1,0 +1,5 @@
+Sistemas distribuídos em produção
+
+Sistemas distribuídos exigem observabilidade, balanceamento de carga e alta disponibilidade para reduzir falhas em produção.
+
+Uma arquitetura madura também depende de resposta a incidentes e revisão contínua de capacidade.

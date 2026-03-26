@@ -88,7 +88,7 @@ test("PythonKnowledgeBaseWorkerClient preserves UTF-8 characters from worker out
       title: "Como organizar conhecimento em equipes",
       summary:
         "Equipes de tecnologia frequentemente acumulam conhecimento em diferentes ferramentas e formatos, o que dificulta a reutilização de informações.",
-      tags: ["conhecimento", "documentação", "produtividade"],
+      tags: ["conhecimento", "documentacao", "produtividade"],
     },
   });
 });
