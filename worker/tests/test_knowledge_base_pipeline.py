@@ -248,6 +248,41 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             },
         )
 
+    def test_extract_knowledge_base_entry_ignores_metadata_before_real_title(self) -> None:
+        normalized_text = (
+            "Source: internal-notes\n\n"
+            "Updated: 2026-03-20\n\n"
+            "Incident response checklist\n\n"
+            "Clear escalation paths reduce coordination delays during production incidents.\n\n"
+            "Teams should review ownership regularly after each incident."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Incident response checklist",
+                "summary": (
+                    "Clear escalation paths reduce coordination delays during "
+                    "production incidents. Teams should review ownership regularly "
+                    "after each incident."
+                ),
+                "tags": ["escalation-paths", "coordination-delays", "review-ownership"],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_never_uses_tags_line_as_title(self) -> None:
+        normalized_text = (
+            "Tags: runbooks, incidents\n\n"
+            "Operational handoff guide\n\n"
+            "Teams need clear ownership and review steps to keep operational handoffs consistent."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(extracted["title"], "Operational handoff guide")
+
     def test_extract_knowledge_base_entry_derives_title_and_limited_summary_from_body_text(
         self,
     ) -> None:
@@ -339,6 +374,39 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     ) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_unstructured.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_unstructured.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_expected_output_for_clean_title_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_title_clean.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_title_clean.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_skips_noisy_intro_before_real_title_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_title_noisy_intro.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_title_noisy_intro.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_derives_title_from_paragraph_only_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_title_paragraph_only.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_title_paragraph_only.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)

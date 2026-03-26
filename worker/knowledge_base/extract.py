@@ -40,6 +40,11 @@ def split_sections(paragraphs: list[str]) -> dict[str, list[str]]:
         section_name, inline_value = match_section_label(paragraph)
 
         if section_name is None:
+            if current_section == "tags" and not is_tag_list_paragraph(paragraph):
+                current_section = "unlabeled"
+                sections.setdefault(current_section, []).append(paragraph)
+                continue
+
             sections.setdefault(current_section, []).append(paragraph)
             continue
 
@@ -67,32 +72,39 @@ def extract_title(sections: dict[str, list[str]]) -> str:
     if title_candidates:
         return clean_title(title_candidates[0])
 
-    unlabeled_paragraphs = sections.get("unlabeled", [])
+    title_index, title_paragraph = find_unlabeled_title_candidate(sections.get("unlabeled", []))
 
-    if not unlabeled_paragraphs:
+    if title_paragraph is None:
         raise ExtractionError("knowledge-base text must include a title")
 
-    first_paragraph = unlabeled_paragraphs[0]
+    if is_title_like(title_paragraph):
+        return clean_title(title_paragraph)
 
-    if is_title_like(first_paragraph):
-        return clean_title(first_paragraph)
-
-    return derive_title_from_text(first_paragraph)
+    return derive_title_from_text(title_paragraph)
 
 
 def extract_body_paragraphs(sections: dict[str, list[str]]) -> list[str]:
     if sections.get("body"):
         return [clean_body_paragraph(paragraph) for paragraph in sections["body"]]
 
-    unlabeled_paragraphs = sections.get("unlabeled", [])
+    title_index, title_paragraph = find_unlabeled_title_candidate(sections.get("unlabeled", []))
 
-    if not unlabeled_paragraphs:
+    if title_paragraph is None:
         return []
 
-    if is_title_like(unlabeled_paragraphs[0]):
-        return [clean_body_paragraph(paragraph) for paragraph in unlabeled_paragraphs[1:]]
+    if is_title_like(title_paragraph):
+        body_candidates = sections.get("unlabeled", [])[title_index + 1 :]
+        return [
+            clean_body_paragraph(paragraph)
+            for paragraph in body_candidates
+            if is_meaningful_body_paragraph(paragraph)
+        ]
 
-    return [clean_body_paragraph(paragraph) for paragraph in unlabeled_paragraphs]
+    return [
+        clean_body_paragraph(paragraph)
+        for paragraph in sections.get("unlabeled", [])[title_index:]
+        if is_meaningful_body_paragraph(paragraph)
+    ]
 
 
 def extract_tags(
@@ -223,6 +235,50 @@ def clean_body_paragraph(value: str) -> str:
     return value.strip()
 
 
+def find_unlabeled_title_candidate(unlabeled_paragraphs: list[str]) -> tuple[int, str | None]:
+    for index, paragraph in enumerate(unlabeled_paragraphs):
+        if not is_valid_title_candidate(paragraph):
+            continue
+
+        return index, paragraph
+
+    return -1, None
+
+
+def is_valid_title_candidate(paragraph: str) -> bool:
+    cleaned = paragraph.strip()
+
+    if not cleaned:
+        return False
+
+    section_name, _ = match_section_label(cleaned)
+
+    if section_name is not None:
+        return False
+
+    if is_metadata_paragraph(cleaned):
+        return False
+
+    if is_tag_list_paragraph(cleaned):
+        return False
+
+    return True
+
+
+def is_meaningful_body_paragraph(paragraph: str) -> bool:
+    cleaned = paragraph.strip()
+
+    if not cleaned:
+        return False
+
+    if is_metadata_paragraph(cleaned):
+        return False
+
+    section_name, _ = match_section_label(cleaned)
+
+    return section_name is None
+
+
 def is_title_like(paragraph: str) -> bool:
     cleaned = re.sub(r"^#{1,6}\s*", "", paragraph).strip()
     word_count = len(cleaned.split())
@@ -236,7 +292,13 @@ def derive_title_from_text(text: str) -> str:
     if not sentences:
         raise ExtractionError("knowledge-base text must include a title")
 
-    return truncate_text(sentences[0], MAX_TITLE_LENGTH)
+    first_sentence = sentences[0]
+    normalized_sentence = re.sub(r"\s+", " ", first_sentence).strip()
+
+    if len(normalized_sentence) <= MAX_TITLE_LENGTH:
+        return normalized_sentence
+
+    return truncate_text(normalized_sentence, MAX_TITLE_LENGTH)
 
 
 def split_sentences(text: str) -> list[str]:
@@ -254,6 +316,32 @@ def truncate_text(text: str, max_length: int) -> str:
         return truncated[:last_space].rstrip(" ,.;:-")
 
     return truncated[:max_length].rstrip(" ,.;:-")
+
+
+def is_metadata_paragraph(paragraph: str) -> bool:
+    return bool(
+        re.fullmatch(
+            r"(?i)(source|updated|update|author|date|status|owner|created|reference)\s*:\s*.+",
+            paragraph.strip(),
+        )
+    )
+
+
+def is_tag_list_paragraph(paragraph: str) -> bool:
+    cleaned = paragraph.strip()
+
+    if not cleaned or re.search(r"[.!?]\s*$", cleaned):
+        return False
+
+    if "," not in cleaned:
+        return False
+
+    parts = [part.strip() for part in cleaned.split(",")]
+
+    if len(parts) < 2:
+        return False
+
+    return all(0 < len(part.split()) <= 4 for part in parts)
 
 
 def deduplicate_tags(tags: list[str]) -> list[str]:

@@ -1,0 +1,9 @@
+{
+  "title": "Incident response checklist",
+  "summary": "Clear escalation paths reduce coordination delays during production incidents. Teams should review ownership regularly after each incident.",
+  "tags": [
+    "escalation-paths",
+    "coordination-delays",
+    "review-ownership"
+  ]
+}

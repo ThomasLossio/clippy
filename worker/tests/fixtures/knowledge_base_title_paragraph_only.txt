@@ -1,0 +1,3 @@
+Distributed teams lose operational context when project notes stay fragmented across tools. Shared knowledge entries reduce repeated questions and improve onboarding.
+
+Teams should review entries regularly to keep instructions current and useful.

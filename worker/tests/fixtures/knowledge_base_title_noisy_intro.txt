@@ -1,0 +1,9 @@
+Source: internal-notes
+
+Updated: 2026-03-20
+
+Incident response checklist
+
+Clear escalation paths reduce coordination delays during production incidents.
+
+Teams should review ownership regularly after each incident.
