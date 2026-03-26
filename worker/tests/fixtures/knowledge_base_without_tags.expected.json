@@ -2,8 +2,8 @@
   "title": "Deterministic extraction for team knowledge",
   "summary": "Teams need a consistent way to organize operational knowledge. Structured templates improve reuse and review quality.",
   "tags": [
-    "deterministic",
-    "extraction",
-    "team"
+    "operational-knowledge",
+    "structured-templates",
+    "review-quality"
   ]
 }

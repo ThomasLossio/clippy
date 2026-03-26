@@ -1,0 +1,9 @@
+{
+  "title": "Runbooks for operational knowledge",
+  "summary": "Teams need a consistent way to organize operational knowledge for recurring incidents. Structured templates improve review quality and keep recovery steps easier to reuse.",
+  "tags": [
+    "operational-knowledge",
+    "structured-templates",
+    "review-quality"
+  ]
+}

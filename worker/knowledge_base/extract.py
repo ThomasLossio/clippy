@@ -3,6 +3,7 @@ import unicodedata
 
 MAX_TITLE_LENGTH = 60
 MAX_SUMMARY_LENGTH = 220
+MAX_TAG_COUNT = 3
 
 
 class ExtractionError(ValueError):
@@ -99,29 +100,56 @@ def extract_tags(
 ) -> list[str]:
     if sections.get("tags"):
         raw_tags = ",".join(sections["tags"])
-        return [normalize_tag_phrase(tag) for tag in raw_tags.split(",") if normalize_tag_phrase(tag)]
+        explicit_tags = [normalize_tag_phrase(tag) for tag in raw_tags.split(",")]
+        filtered_tags = deduplicate_tags(explicit_tags)
+
+        if filtered_tags:
+            return filtered_tags
 
     return derive_tags(title, body_paragraphs)
 
 
 def derive_tags(title: str, body_paragraphs: list[str]) -> list[str]:
-    candidates: dict[str, tuple[int, int, int]] = {}
+    candidates: dict[str, tuple[int, int, int, int]] = {}
+    position_offset = 0
 
-    add_tag_candidates(candidates, title, score_weight=2, allow_compounds=False)
+    position_offset += add_tag_candidates(
+        candidates,
+        title,
+        score_weight=2,
+        allow_compounds=False,
+        position_offset=position_offset,
+    )
 
     for paragraph in body_paragraphs:
-        add_tag_candidates(candidates, paragraph, score_weight=1, allow_compounds=True)
+        position_offset += add_tag_candidates(
+            candidates,
+            paragraph,
+            score_weight=2,
+            allow_compounds=True,
+            position_offset=position_offset,
+        )
 
     sorted_tokens = sorted(
         candidates,
         key=lambda token: (
             -candidates[token][0],
             -candidates[token][1],
-            candidates[token][2],
+            -candidates[token][2],
+            candidates[token][3],
             token,
         ),
     )
-    tags = sorted_tokens[:3]
+    tags: list[str] = []
+
+    for candidate in sorted_tokens:
+        if should_skip_tag_candidate(candidate, tags, candidates):
+            continue
+
+        tags.append(candidate)
+
+        if len(tags) == MAX_TAG_COUNT:
+            break
 
     if not tags:
         raise ExtractionError("knowledge-base text must include explicit tags or derivable keywords")
@@ -137,10 +165,12 @@ def normalize_tag_token(token: str) -> str:
 
 
 def normalize_tag_phrase(value: str) -> str:
-    normalized = normalize_tag_token(value.lower())
-    normalized = re.sub(r"[^a-z0-9]+", "-", normalized)
+    words = extract_normalized_tag_words(value)
 
-    return normalized.strip("-")
+    if not words:
+        return ""
+
+    return "-".join(words)
 
 
 def build_summary(body_paragraphs: list[str]) -> str:
@@ -226,46 +256,88 @@ def truncate_text(text: str, max_length: int) -> str:
     return truncated[:max_length].rstrip(" ,.;:-")
 
 
-def tokenize_for_tags(text: str) -> list[str]:
-    tokens: list[str] = []
+def deduplicate_tags(tags: list[str]) -> list[str]:
+    unique_tags: list[str] = []
+    seen: set[str] = set()
 
-    for token in re.findall(r"[0-9A-Za-zÀ-ÿ-]+", text.lower()):
-        normalized_token = normalize_tag_token(token)
-
-        if len(normalized_token) < 4:
+    for tag in tags:
+        if not tag or tag in seen:
             continue
 
-        tokens.append(normalized_token)
+        seen.add(tag)
+        unique_tags.append(tag)
 
-    return tokens
+        if len(unique_tags) == MAX_TAG_COUNT:
+            break
+
+    return unique_tags
 
 
 def add_tag_candidates(
-    candidates: dict[str, tuple[int, int, int]], text: str, score_weight: int, allow_compounds: bool
-) -> None:
-    matches = list(re.finditer(r"[0-9A-Za-zÀ-ÿ-]+", text.lower()))
-    normalized_tokens = [normalize_tag_token(match.group(0)) for match in matches]
+    candidates: dict[str, tuple[int, int, int, int]],
+    text: str,
+    score_weight: int,
+    allow_compounds: bool,
+    position_offset: int,
+) -> int:
+    words = build_tag_word_items(text)
 
-    for index, token in enumerate(normalized_tokens):
-        if not is_meaningful_tag_token(token):
+    for start_index, item in enumerate(words):
+        if item["kind"] != "meaningful":
             continue
 
-        register_tag_candidate(candidates, token, score_weight, 1, index)
+        phrase_tokens = [str(item["token"])]
+        phrase_length = 1
+        register_tag_candidate(
+            candidates,
+            phrase_tokens[0],
+            score_weight,
+            phrase_length,
+            position_offset + start_index,
+        )
 
         if not allow_compounds:
             continue
 
-        next_token_index = find_next_compound_token_index(matches, normalized_tokens, index, text.lower())
+        pending_connector = False
 
-        if next_token_index is None:
-            continue
+        for next_index in range(start_index + 1, len(words)):
+            next_item = words[next_index]
+            item_kind = str(next_item["kind"])
 
-        compound = f"{token}-{normalized_tokens[next_token_index]}"
-        register_tag_candidate(candidates, compound, score_weight + 2, 2, index)
+            if item_kind == "barrier":
+                break
+
+            if item_kind == "connector":
+                if pending_connector:
+                    break
+
+                pending_connector = True
+                continue
+
+            if item_kind != "meaningful":
+                break
+
+            phrase_tokens.append(str(next_item["token"]))
+            phrase_length += 1
+            pending_connector = False
+
+            if phrase_length > 2:
+                break
+
+            register_tag_candidate(
+                candidates,
+                "-".join(phrase_tokens),
+                score_weight + (phrase_length * 2),
+                phrase_length,
+                position_offset + start_index,
+            )
+
+    return len(words)
 
 
 def register_tag_candidate(
-    candidates: dict[str, tuple[int, int, int]],
+    candidates: dict[str, tuple[int, int, int, int]],
     candidate: str,
     score: int,
     token_count: int,
@@ -274,36 +346,84 @@ def register_tag_candidate(
     current = candidates.get(candidate)
 
     if current is None:
-        candidates[candidate] = (score, token_count, position)
+        candidates[candidate] = (score, token_count, 1, position)
         return
 
-    candidates[candidate] = (current[0] + score, token_count, min(current[2], position))
+    candidates[candidate] = (
+        current[0] + score,
+        max(current[1], token_count),
+        current[2] + 1,
+        min(current[3], position),
+    )
 
 
-def find_next_compound_token_index(
-    matches: list[re.Match[str]], tokens: list[str], index: int, raw_text: str
-) -> int | None:
-    if index + 1 >= len(tokens):
-        return None
+def should_skip_tag_candidate(
+    candidate: str, selected_tags: list[str], candidates: dict[str, tuple[int, int, int, int]]
+) -> bool:
+    candidate_score, candidate_token_count, _, _ = candidates[candidate]
 
-    between_text = raw_text[matches[index].end() : matches[index + 1].start()]
-    next_token = tokens[index + 1]
+    if candidate_token_count == 1:
+        for selected_tag in selected_tags:
+            if candidate in selected_tag.split("-"):
+                return True
 
-    if re.fullmatch(r"\s+", between_text) and is_meaningful_tag_token(next_token):
-        return index + 1
+        for other_tag, other_values in candidates.items():
+            other_score, other_token_count, _, _ = other_values
 
-    if (
-        re.fullmatch(r"\s+", between_text)
-        and next_token in {"de", "da", "do", "das", "dos"}
-        and index + 2 < len(tokens)
-    ):
-        linked_token = tokens[index + 2]
-        second_between_text = raw_text[matches[index + 1].end() : matches[index + 2].start()]
+            if other_token_count <= 1 or other_tag == candidate:
+                continue
 
-        if re.fullmatch(r"\s+", second_between_text) and is_meaningful_tag_token(linked_token):
-            return index + 2
+            if candidate in other_tag.split("-") and other_score >= candidate_score:
+                return True
 
-    return None
+    return False
+
+
+def build_tag_word_items(text: str) -> list[dict[str, str]]:
+    items: list[dict[str, str]] = []
+    last_match_end = 0
+
+    for match in re.finditer(r"[0-9A-Za-zÀ-ÿ]+", text.lower()):
+        between_text = text[last_match_end : match.start()]
+
+        if between_text and not re.fullmatch(r"[\s/-]+", between_text):
+            items.append({"token": "", "kind": "barrier"})
+
+        normalized_token = normalize_tag_token(match.group(0).lower())
+        last_match_end = match.end()
+
+        if not normalized_token:
+            continue
+
+        if normalized_token in get_tag_connector_words():
+            items.append({"token": normalized_token, "kind": "connector"})
+            continue
+
+        if is_meaningful_tag_token(normalized_token):
+            items.append({"token": normalized_token, "kind": "meaningful"})
+            continue
+
+        items.append({"token": normalized_token, "kind": "ignored"})
+
+    return items
+
+
+def extract_normalized_tag_words(value: str) -> list[str]:
+    words: list[str] = []
+
+    for raw_token in re.findall(r"[0-9A-Za-zÀ-ÿ]+", value.lower()):
+        normalized_token = normalize_tag_token(raw_token.lower())
+
+        if not normalized_token or normalized_token in get_tag_connector_words():
+            continue
+
+        words.append(normalized_token)
+
+    return words[:3]
+
+
+def get_tag_connector_words() -> set[str]:
+    return {"a", "as", "da", "das", "de", "do", "dos", "o", "os"}
 
 
 def is_meaningful_tag_token(token: str) -> bool:
@@ -316,67 +436,86 @@ def is_meaningful_tag_token(token: str) -> bool:
         "access",
         "changes",
         "body",
+        "brief",
+        "between",
         "clarifies",
+        "clear",
         "como",
         "continuous",
+        "collect",
         "current",
         "capacity",
         "consistent",
+        "discovery",
         "depende",
         "different",
         "document",
-        "documentation",
+        "during",
         "easier",
         "entry",
         "entries",
         "equipes",
         "engineers",
-        "exigem",
+        "estaveis",
         "exige",
+        "exigem",
         "explains",
-        "falhas",
         "first",
+        "from",
         "frequently",
+        "general",
+        "guide",
+        "harder",
         "helps",
         "important",
+        "introduction",
         "instructions",
-        "knowledge",
         "keep",
         "lose",
         "madura",
+        "manter",
         "makes",
+        "multiple",
         "need",
         "notes",
         "often",
         "operacao",
         "organize",
-        "ownership",
+        "overview",
+        "para",
         "personal",
+        "places",
+        "practices",
         "producao",
         "production",
         "project",
+        "provide",
         "questions",
+        "quick",
+        "regular",
         "recurring",
-        "regularly",
+        "reduce",
         "reduces",
         "reduzir",
-        "review",
+        "short",
         "scattered",
         "shared",
         "should",
         "systems",
-        "structured",
+        "sustentar",
         "tasks",
         "tambem",
         "teams",
         "their",
         "this",
         "threads",
-        "templates",
         "title",
+        "topic",
         "trust",
+        "updates",
         "when",
         "improve",
+        "guias",
         "reuse",
     }
 

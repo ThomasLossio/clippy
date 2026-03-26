@@ -1,0 +1,5 @@
+Guia de documentacao interna
+
+Padroes simples de escrita melhoram a reutilizacao do conhecimento entre equipes.
+
+Tags: Documentacao Interna, Base de Conhecimento, documentacao-interna, Produtividade, Guias

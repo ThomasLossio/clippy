@@ -1,0 +1,5 @@
+Arquitetura orientada a eventos
+
+Uma arquitetura orientada a eventos exige filas de mensagens, service discovery e tolerancia a falhas para manter sistemas distribuidos estaveis.
+
+Tambem exige observabilidade e balanceamento de carga para sustentar a operacao.

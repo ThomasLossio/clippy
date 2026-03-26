@@ -1,0 +1,5 @@
+Runbooks for operational knowledge
+
+Teams need a consistent way to organize operational knowledge for recurring incidents.
+
+Structured templates improve review quality and keep recovery steps easier to reuse.

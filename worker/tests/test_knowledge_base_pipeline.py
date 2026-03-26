@@ -96,6 +96,28 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             },
         )
 
+    def test_extract_knowledge_base_entry_deduplicates_and_limits_explicit_tags(self) -> None:
+        normalized_text = (
+            "Guia de documentacao interna\n\n"
+            "Padroes simples de escrita melhoram a reutilizacao do conhecimento entre equipes.\n\n"
+            "Tags: Documentacao Interna, Base de Conhecimento, documentacao-interna, Produtividade, Guias"
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Guia de documentacao interna",
+                "summary": "Padroes simples de escrita melhoram a reutilizacao do conhecimento entre equipes.",
+                "tags": [
+                    "documentacao-interna",
+                    "base-conhecimento",
+                    "produtividade",
+                ],
+            },
+        )
+
     def test_extract_knowledge_base_entry_derives_tags_when_tags_line_is_missing(self) -> None:
         normalized_text = (
             "Deterministic extraction for team knowledge\n\n"
@@ -113,7 +135,37 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                     "Teams need a consistent way to organize operational knowledge. "
                     "Structured templates improve reuse and review quality."
                 ),
-                "tags": ["deterministic", "extraction", "team"],
+                "tags": [
+                    "operational-knowledge",
+                    "structured-templates",
+                    "review-quality",
+                ],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_prefers_semantic_tags_without_tags_line(self) -> None:
+        normalized_text = (
+            "Runbooks for operational knowledge\n\n"
+            "Teams need a consistent way to organize operational knowledge for recurring incidents.\n\n"
+            "Structured templates improve review quality and keep recovery steps easier to reuse."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Runbooks for operational knowledge",
+                "summary": (
+                    "Teams need a consistent way to organize operational knowledge for "
+                    "recurring incidents. Structured templates improve review quality "
+                    "and keep recovery steps easier to reuse."
+                ),
+                "tags": [
+                    "operational-knowledge",
+                    "structured-templates",
+                    "review-quality",
+                ],
             },
         )
 
@@ -146,6 +198,33 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             },
         )
 
+    def test_extract_knowledge_base_entry_prefers_domain_specific_compound_tags(self) -> None:
+        normalized_text = (
+            "Arquitetura orientada a eventos\n\n"
+            "Uma arquitetura orientada a eventos exige filas de mensagens, service "
+            "discovery e tolerancia a falhas para manter sistemas distribuidos estaveis.\n\n"
+            "Tambem exige observabilidade e balanceamento de carga para sustentar a operacao."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Arquitetura orientada a eventos",
+                "summary": (
+                    "Uma arquitetura orientada a eventos exige filas de mensagens, "
+                    "service discovery e tolerancia a falhas para manter sistemas "
+                    "distribuidos estaveis."
+                ),
+                "tags": [
+                    "orientada-eventos",
+                    "filas-mensagens",
+                    "tolerancia-falhas",
+                ],
+            },
+        )
+
     def test_extract_knowledge_base_entry_supports_markdown_heading_titles(self) -> None:
         normalized_text = (
             "# Platform onboarding guide\n\n"
@@ -165,7 +244,7 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                     "document recurring operational tasks. It also clarifies review "
                     "expectations for production changes."
                 ),
-                "tags": ["guide", "platform", "onboarding"],
+                "tags": ["review-expectations", "platform", "onboarding"],
             },
         )
 
@@ -191,7 +270,7 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
                     "project notes are scattered across chat threads and personal "
                     "documents."
                 ),
-                "tags": ["operational-context", "distributed", "operational"],
+                "tags": ["operational-context", "knowledge-base", "distributed"],
             },
         )
 
@@ -271,6 +350,39 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     ) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_compound_tags.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_compound_tags.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_expected_tags_for_explicit_tags_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_explicit_tags_quality.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_explicit_tags_quality.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_expected_tags_for_missing_tags_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_semantic_tags.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_semantic_tags.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_expected_tags_for_technical_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_technical_tags.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_technical_tags.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)

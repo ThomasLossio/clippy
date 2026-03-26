@@ -1,0 +1,9 @@
+{
+  "title": "Arquitetura orientada a eventos",
+  "summary": "Uma arquitetura orientada a eventos exige filas de mensagens, service discovery e tolerancia a falhas para manter sistemas distribuidos estaveis.",
+  "tags": [
+    "orientada-eventos",
+    "filas-mensagens",
+    "tolerancia-falhas"
+  ]
+}
