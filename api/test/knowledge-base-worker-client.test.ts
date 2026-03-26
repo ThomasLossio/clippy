@@ -58,6 +58,41 @@ test("PythonKnowledgeBaseWorkerClient returns structured knowledge-base output",
   ]);
 });
 
+test("PythonKnowledgeBaseWorkerClient preserves UTF-8 characters from worker output", async () => {
+  const client = new PythonKnowledgeBaseWorkerClient({
+    logger: {
+      info() {},
+      error() {},
+    },
+  });
+
+  const result = await client.extract({
+    request_id: "req_utf8",
+    source: {
+      type: "text",
+      content: [
+        "Como organizar conhecimento em equipes",
+        "",
+        "Equipes de tecnologia frequentemente acumulam conhecimento em diferentes ferramentas e formatos, o que dificulta a reutilização de informações.",
+        "Uma abordagem eficiente é estruturar conteúdos em formato padronizado, com títulos claros, resumos objetivos e tags relevantes.",
+        "",
+        "Tags: conhecimento, documentação, produtividade",
+      ].join("\n"),
+    },
+  });
+
+  assert.deepEqual(result, {
+    request_id: "req_utf8",
+    status: "ok",
+    data: {
+      title: "Como organizar conhecimento em equipes",
+      summary:
+        "Equipes de tecnologia frequentemente acumulam conhecimento em diferentes ferramentas e formatos, o que dificulta a reutilização de informações. Uma abordagem eficiente é estruturar conteúdos em formato padronizado, com títulos claros, resumos objetivos e tags relevantes.",
+      tags: ["conhecimento", "documentação", "produtividade"],
+    },
+  });
+});
+
 test("PythonKnowledgeBaseWorkerClient surfaces structured worker errors", async () => {
   const client = new PythonKnowledgeBaseWorkerClient({
     logger: {

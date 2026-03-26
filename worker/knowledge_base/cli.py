@@ -7,6 +7,7 @@ from worker.knowledge_base.validate import OutputValidationError
 
 
 def main() -> int:
+    configure_stdio()
     request = json.load(sys.stdin)
 
     request_id = request.get("request_id", "")
@@ -71,6 +72,11 @@ def write_error(*, request_id: str, code: str, message: str, stage: str) -> int:
         sys.stdout,
     )
     return 0
+
+def configure_stdio() -> None:
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
 
 
 if __name__ == "__main__":

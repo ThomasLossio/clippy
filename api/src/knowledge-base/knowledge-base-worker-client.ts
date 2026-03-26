@@ -139,11 +139,16 @@ function runWorkerProcess(input: string, timeoutMs: number): WorkerProcessResult
   const currentDirectory = path.dirname(currentFilePath);
   const repositoryRoot = path.resolve(currentDirectory, "..", "..", "..");
 
-  const result = spawnSync("python", ["-m", "worker.knowledge_base.cli"], {
+  const result = spawnSync("python", ["-X", "utf8", "-m", "worker.knowledge_base.cli"], {
     cwd: repositoryRoot,
     encoding: "utf-8",
     input,
     timeout: timeoutMs,
+    env: {
+      ...process.env,
+      PYTHONIOENCODING: "utf-8",
+      PYTHONUTF8: "1",
+    },
   });
 
   return {
