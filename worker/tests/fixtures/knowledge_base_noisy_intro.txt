@@ -1,0 +1,7 @@
+Operational handoff checklist
+
+In this guide, we provide a short introduction and a general overview of the topic.
+
+Clear ownership of operational runbooks reduces incident response time and improves handoffs between teams.
+
+Regular review cycles keep instructions current and prevent stale recovery steps from spreading.

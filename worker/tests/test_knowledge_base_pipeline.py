@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from worker.knowledge_base.extract import extract_knowledge_base_entry
+from worker.knowledge_base.extract import build_summary, extract_knowledge_base_entry
 from worker.knowledge_base.load import load_text_fixture
 from worker.knowledge_base.normalize import normalize_text
 from worker.knowledge_base.pipeline import run_knowledge_base_pipeline
@@ -195,6 +195,20 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             },
         )
 
+    def test_build_summary_prefers_meaningful_sentences_over_noisy_intro(self) -> None:
+        body_paragraphs = [
+            "In this document, we provide a quick overview of the topic and a brief introduction.",
+            "Clear ownership of operational runbooks reduces incident response time and improves handoffs between teams.",
+            "Regular review cycles keep instructions current and prevent stale recovery steps from spreading.",
+        ]
+
+        summary = build_summary(body_paragraphs)
+
+        self.assertEqual(
+            summary,
+            "Clear ownership of operational runbooks reduces incident response time and improves handoffs between teams. Regular review cycles keep instructions current and prevent stale recovery steps from spreading.",
+        )
+
     def test_validate_output_schema_rejects_invalid_output(self) -> None:
         with self.assertRaises(OutputValidationError) as context:
             validate_output_schema(
@@ -257,6 +271,39 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     ) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_compound_tags.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_compound_tags.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_expected_summary_for_short_text_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_short_text.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_short_text.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_expected_summary_for_multi_paragraph_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_multi_paragraph_summary.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_multi_paragraph_summary.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_skips_noisy_intro_in_summary_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_noisy_intro.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_noisy_intro.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)

@@ -144,25 +144,34 @@ def normalize_tag_phrase(value: str) -> str:
 
 
 def build_summary(body_paragraphs: list[str]) -> str:
-    sentences = split_sentences(" ".join(body_paragraphs))
+    sentences = collect_summary_sentences(body_paragraphs)
 
     if not sentences:
         return ""
 
-    summary_parts: list[str] = []
+    ranked_sentences = sorted(
+        sentences,
+        key=lambda item: (-item["score"], item["index"]),
+    )
+    selected_sentences: list[dict[str, int | str]] = [ranked_sentences[0]]
 
-    for sentence in sentences:
-        candidate = " ".join(summary_parts + [sentence]).strip()
+    for sentence in ranked_sentences[1:]:
+        combined_sentences = sorted(
+            [*selected_sentences, sentence],
+            key=lambda item: item["index"],
+        )
+        candidate = " ".join(str(item["text"]) for item in combined_sentences).strip()
 
-        if summary_parts and len(candidate) > MAX_SUMMARY_LENGTH:
+        if len(candidate) > MAX_SUMMARY_LENGTH:
             break
 
-        summary_parts.append(sentence)
-
-        if len(candidate) >= MAX_SUMMARY_LENGTH:
+        if should_include_additional_sentence(selected_sentences, sentence):
+            selected_sentences.append(sentence)
             break
 
-    summary = " ".join(summary_parts).strip()
+    summary = " ".join(
+        str(item["text"]) for item in sorted(selected_sentences, key=lambda item: item["index"])
+    ).strip()
 
     if len(summary) <= MAX_SUMMARY_LENGTH:
         return summary
@@ -372,3 +381,127 @@ def is_meaningful_tag_token(token: str) -> bool:
     }
 
     return len(token) >= 4 and token not in stop_words
+
+
+def collect_summary_sentences(body_paragraphs: list[str]) -> list[dict[str, int | str]]:
+    all_sentences: list[dict[str, int | str]] = []
+    token_frequency = build_summary_token_frequency(body_paragraphs)
+
+    for index, sentence in enumerate(split_sentences(" ".join(body_paragraphs))):
+        all_sentences.append(
+            {
+                "index": index,
+                "text": sentence,
+                "score": score_summary_sentence(sentence, token_frequency, index),
+            }
+        )
+
+    return all_sentences
+
+
+def build_summary_token_frequency(body_paragraphs: list[str]) -> dict[str, int]:
+    token_frequency: dict[str, int] = {}
+
+    for token in tokenize_for_summary(" ".join(body_paragraphs)):
+        token_frequency[token] = token_frequency.get(token, 0) + 1
+
+    return token_frequency
+
+
+def score_summary_sentence(sentence: str, token_frequency: dict[str, int], index: int) -> int:
+    normalized_sentence = sentence.lower()
+    tokens = tokenize_for_summary(sentence)
+    score = 0
+
+    if index == 0:
+        score += 2
+    elif index == 1:
+        score += 1
+
+    if 60 <= len(sentence) <= 180:
+        score += 4
+    elif len(sentence) < 45:
+        score -= 2
+
+    if is_noisy_intro_sentence(normalized_sentence):
+        score -= 6
+
+    score += sum(token_frequency.get(token, 0) for token in tokens[:8])
+    score += len(tokens)
+
+    return score
+
+
+def should_include_additional_sentence(
+    selected_sentences: list[dict[str, int | str]], candidate_sentence: dict[str, int | str]
+) -> bool:
+    first_sentence = str(selected_sentences[0]["text"])
+    first_score = int(selected_sentences[0]["score"])
+    candidate_score = int(candidate_sentence["score"])
+
+    if first_score < 4:
+        return True
+
+    if len(first_sentence) < 140 and candidate_score >= 4:
+        return True
+
+    if candidate_score >= first_score - 3 and len(first_sentence) < 120:
+        return True
+
+    return False
+
+
+def tokenize_for_summary(text: str) -> list[str]:
+    tokens: list[str] = []
+    stop_words = {
+        "also",
+        "and",
+        "brief",
+        "collect",
+        "document",
+        "general",
+        "guide",
+        "harder",
+        "intro",
+        "introduction",
+        "instructions",
+        "keep",
+        "makes",
+        "multiple",
+        "overview",
+        "places",
+        "provide",
+        "quick",
+        "regularly",
+        "review",
+        "short",
+        "that",
+        "the",
+        "this",
+        "topic",
+        "updates",
+        "we",
+    }
+
+    for token in re.findall(r"[0-9A-Za-zÀ-ÿ-]+", text.lower()):
+        normalized_token = normalize_tag_token(token)
+
+        if len(normalized_token) < 4 or normalized_token in stop_words:
+            continue
+
+        tokens.append(normalized_token)
+
+    return tokens
+
+
+def is_noisy_intro_sentence(normalized_sentence: str) -> bool:
+    noisy_patterns = (
+        "in this document",
+        "in this guide",
+        "in this article",
+        "quick overview",
+        "brief introduction",
+        "general overview",
+    )
+
+    return any(pattern in normalized_sentence for pattern in noisy_patterns)

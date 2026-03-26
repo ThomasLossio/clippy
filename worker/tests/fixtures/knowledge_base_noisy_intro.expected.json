@@ -1,0 +1,9 @@
+{
+  "title": "Operational handoff checklist",
+  "summary": "Clear ownership of operational runbooks reduces incident response time and improves handoffs between teams. Regular review cycles keep instructions current and prevent stale recovery steps from spreading.",
+  "tags": [
+    "operational-runbooks",
+    "incident-response",
+    "short-introduction"
+  ]
+}

@@ -1,0 +1,7 @@
+Service reliability practices
+
+Teams often collect reliability notes in multiple places, which makes updates harder to review.
+
+Shared alert playbooks reduce response time during production incidents and keep handoffs consistent across rotations.
+
+Regular failure reviews reveal recurring gaps in monitoring and improve recovery decisions.
