@@ -199,7 +199,7 @@ export function KnowledgeBaseExtractor() {
 
                   return (
                     <button
-                      key={item.requestId}
+                      key={`${item.requestId}:${item.createdAt}`}
                       className={`history-item${isSelected ? " is-selected" : ""}`}
                       type="button"
                       onClick={() => void loadExtractionDetail(item.requestId)}
