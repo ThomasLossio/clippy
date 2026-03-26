@@ -1,7 +1,9 @@
 Service reliability practices
 
-Teams often collect reliability notes in multiple places, which makes updates harder to review.
+Teams often share reliability updates informally across chat threads and scattered notes.
 
 Shared alert playbooks reduce response time during production incidents and keep handoffs consistent across rotations.
+
+Alert playbooks also make handoffs more consistent during incidents by standardizing response steps.
 
 Regular failure reviews reveal recurring gaps in monitoring and improve recovery decisions.

@@ -323,6 +323,21 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             "Clear ownership of operational runbooks reduces incident response time and improves handoffs between teams. Regular review cycles keep instructions current and prevent stale recovery steps from spreading.",
         )
 
+    def test_build_summary_prefers_complementary_sentences_over_repetition(self) -> None:
+        body_paragraphs = [
+            "Teams often share reliability updates informally across chat threads and scattered notes.",
+            "Shared alert playbooks reduce response time during production incidents and keep handoffs consistent across rotations.",
+            "Alert playbooks also make handoffs more consistent during incidents by standardizing response steps.",
+            "Regular failure reviews reveal recurring gaps in monitoring and improve recovery decisions.",
+        ]
+
+        summary = build_summary(body_paragraphs)
+
+        self.assertEqual(
+            summary,
+            "Shared alert playbooks reduce response time during production incidents and keep handoffs consistent across rotations. Regular failure reviews reveal recurring gaps in monitoring and improve recovery decisions.",
+        )
+
     def test_validate_output_schema_rejects_invalid_output(self) -> None:
         with self.assertRaises(OutputValidationError) as context:
             validate_output_schema(

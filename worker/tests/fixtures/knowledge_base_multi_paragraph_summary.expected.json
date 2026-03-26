@@ -3,7 +3,7 @@
   "summary": "Shared alert playbooks reduce response time during production incidents and keep handoffs consistent across rotations. Regular failure reviews reveal recurring gaps in monitoring and improve recovery decisions.",
   "tags": [
     "alert-playbooks",
-    "response-time",
-    "failure-reviews"
+    "share-reliability",
+    "response-time"
   ]
 }

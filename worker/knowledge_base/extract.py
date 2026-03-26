@@ -196,6 +196,8 @@ def build_summary(body_paragraphs: list[str]) -> str:
         key=lambda item: (-item["score"], item["index"]),
     )
     selected_sentences: list[dict[str, int | str]] = [ranked_sentences[0]]
+    best_additional_sentence: dict[str, int | str] | None = None
+    best_additional_score: int | None = None
 
     for sentence in ranked_sentences[1:]:
         combined_sentences = sorted(
@@ -205,11 +207,26 @@ def build_summary(body_paragraphs: list[str]) -> str:
         candidate = " ".join(str(item["text"]) for item in combined_sentences).strip()
 
         if len(candidate) > MAX_SUMMARY_LENGTH:
-            break
+            continue
 
-        if should_include_additional_sentence(selected_sentences, sentence):
-            selected_sentences.append(sentence)
-            break
+        if is_redundant_summary_sentence(selected_sentences, sentence):
+            continue
+
+        if not should_include_additional_sentence(selected_sentences, sentence):
+            continue
+
+        candidate_score = score_additional_summary_sentence(selected_sentences, sentence)
+
+        if best_additional_sentence is None or candidate_score > int(best_additional_score):
+            best_additional_sentence = sentence
+            best_additional_score = candidate_score
+
+    if best_additional_sentence is not None and should_append_additional_summary_sentence(
+        selected_sentences,
+        best_additional_sentence,
+        int(best_additional_score),
+    ):
+        selected_sentences.append(best_additional_sentence)
 
     summary = " ".join(
         str(item["text"]) for item in sorted(selected_sentences, key=lambda item: item["index"])
@@ -676,6 +693,64 @@ def should_include_additional_sentence(
         return True
 
     return False
+
+
+def is_redundant_summary_sentence(
+    selected_sentences: list[dict[str, int | str]], candidate_sentence: dict[str, int | str]
+) -> bool:
+    selected_tokens: set[str] = set()
+
+    for sentence in selected_sentences:
+        selected_tokens.update(tokenize_for_summary(str(sentence["text"])))
+
+    candidate_tokens = set(tokenize_for_summary(str(candidate_sentence["text"])))
+
+    if not candidate_tokens:
+        return False
+
+    overlapping_tokens = candidate_tokens & selected_tokens
+    new_tokens = candidate_tokens - selected_tokens
+
+    return len(overlapping_tokens) >= 5 and len(new_tokens) <= 4
+
+
+def score_additional_summary_sentence(
+    selected_sentences: list[dict[str, int | str]], candidate_sentence: dict[str, int | str]
+) -> int:
+    selected_tokens: set[str] = set()
+
+    for sentence in selected_sentences:
+        selected_tokens.update(tokenize_for_summary(str(sentence["text"])))
+
+    candidate_tokens = set(tokenize_for_summary(str(candidate_sentence["text"])))
+    overlapping_tokens = candidate_tokens & selected_tokens
+    new_tokens = candidate_tokens - selected_tokens
+    score = int(candidate_sentence["score"]) + (len(new_tokens) * 2) - len(overlapping_tokens)
+
+    first_selected_index = int(selected_sentences[0]["index"])
+    candidate_index = int(candidate_sentence["index"])
+    first_selected_score = int(selected_sentences[0]["score"])
+
+    if candidate_index < first_selected_index and int(candidate_sentence["score"]) <= first_selected_score - 3:
+        score -= 5
+
+    return score
+
+
+def should_append_additional_summary_sentence(
+    selected_sentences: list[dict[str, int | str]],
+    candidate_sentence: dict[str, int | str],
+    candidate_score: int,
+) -> bool:
+    first_sentence = str(selected_sentences[0]["text"])
+
+    if len(first_sentence) >= 120 and candidate_score < 24:
+        return False
+
+    if len(first_sentence) >= 145 and candidate_score < 28:
+        return False
+
+    return True
 
 
 def tokenize_for_summary(text: str) -> list[str]:
