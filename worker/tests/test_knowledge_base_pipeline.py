@@ -46,6 +46,57 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
             },
         )
 
+    def test_extract_knowledge_base_entry_supports_labeled_multiline_sections(self) -> None:
+        normalized_text = (
+            "Title:\n\n"
+            "Como organizar conhecimento em equipes\n\n"
+            "Body:\n\n"
+            "Equipes de tecnologia frequentemente acumulam conhecimento em diferentes "
+            "ferramentas e formatos, o que dificulta a reutilizacao de informacoes.\n\n"
+            "Uma abordagem eficiente e estruturar conteudos em formato padronizado, com "
+            "titulos claros, resumos objetivos e tags relevantes.\n\n"
+            "Tags:\n\n"
+            "conhecimento, documentacao, produtividade"
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Como organizar conhecimento em equipes",
+                "summary": (
+                    "Equipes de tecnologia frequentemente acumulam conhecimento em "
+                    "diferentes ferramentas e formatos, o que dificulta a reutilizacao "
+                    "de informacoes.\n\nUma abordagem eficiente e estruturar conteudos em "
+                    "formato padronizado, com titulos claros, resumos objetivos e tags "
+                    "relevantes."
+                ),
+                "tags": ["conhecimento", "documentacao", "produtividade"],
+            },
+        )
+
+    def test_extract_knowledge_base_entry_derives_tags_when_tags_line_is_missing(self) -> None:
+        normalized_text = (
+            "Deterministic extraction for team knowledge\n\n"
+            "Teams need a consistent way to organize operational knowledge.\n\n"
+            "Structured templates improve reuse and review quality."
+        )
+
+        extracted = extract_knowledge_base_entry(normalized_text)
+
+        self.assertEqual(
+            extracted,
+            {
+                "title": "Deterministic extraction for team knowledge",
+                "summary": (
+                    "Teams need a consistent way to organize operational knowledge.\n\n"
+                    "Structured templates improve reuse and review quality."
+                ),
+                "tags": ["deterministic", "extraction", "team"],
+            },
+        )
+
     def test_validate_output_schema_rejects_invalid_output(self) -> None:
         with self.assertRaises(OutputValidationError) as context:
             validate_output_schema(
@@ -64,6 +115,28 @@ class KnowledgeBasePipelineTest(unittest.TestCase):
     def test_run_knowledge_base_pipeline_returns_validated_output_from_fixture(self) -> None:
         fixture_path = FIXTURES_DIR / "knowledge_base_article.txt"
         expected_path = FIXTURES_DIR / "knowledge_base_article.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_validated_output_for_labeled_multiline_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_multiline_labeled.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_multiline_labeled.expected.json"
+        expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
+
+        result = run_knowledge_base_pipeline(fixture_path)
+
+        self.assertEqual(result, expected_output)
+
+    def test_run_knowledge_base_pipeline_returns_validated_output_without_tags_fixture(
+        self,
+    ) -> None:
+        fixture_path = FIXTURES_DIR / "knowledge_base_without_tags.txt"
+        expected_path = FIXTURES_DIR / "knowledge_base_without_tags.expected.json"
         expected_output = json.loads(expected_path.read_text(encoding="utf-8"))
 
         result = run_knowledge_base_pipeline(fixture_path)

@@ -1,0 +1,5 @@
+Deterministic extraction for team knowledge
+
+Teams need a consistent way to organize operational knowledge.
+
+Structured templates improve reuse and review quality.
